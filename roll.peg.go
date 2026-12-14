@@ -20,6 +20,45 @@ type ParserCustomData struct {
 	ctx               *Context
 	pendingCustomDice *customDiceMatch
 	stream            CustomDiceStream
+	noColon           bool
+	noColonStack      []bool
+	savedMemo1        map[int]map[any]*resultTuple
+	savedMemo2        map[int]map[any]*resultTuple
+	noColonMemo1      map[int]map[any]*resultTuple
+	noColonMemo2      map[int]map[any]*resultTuple
+}
+
+func (d *ParserCustomData) syncMemo(p *parser) {
+	if d.savedMemo1 == nil {
+		d.savedMemo1 = p.memo1
+		d.savedMemo2 = p.memo2
+	}
+	if d.noColon {
+		if d.noColonMemo1 == nil {
+			d.noColonMemo1 = map[int]map[any]*resultTuple{}
+			d.noColonMemo2 = map[int]map[any]*resultTuple{}
+		}
+		p.memo1 = d.noColonMemo1
+		p.memo2 = d.noColonMemo2
+	} else {
+		p.memo1 = d.savedMemo1
+		p.memo2 = d.savedMemo2
+	}
+}
+
+func (d *ParserCustomData) pushNoColon(p *parser, noColon bool) bool {
+	d.noColonStack = append(d.noColonStack, d.noColon)
+	d.noColon = noColon
+	d.syncMemo(p)
+	return true
+}
+
+func (d *ParserCustomData) popNoColon(p *parser) bool {
+	last := len(d.noColonStack) - 1
+	d.noColon = d.noColonStack[last]
+	d.noColonStack = d.noColonStack[:last]
+	d.syncMemo(p)
+	return true
 }
 
 func toStr(x []byte) string {
@@ -42,9 +81,9 @@ var g = &grammar{
 				run: (*parser).call_ondicescript_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 1 /* stmtSt */},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -56,7 +95,7 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&litMatcher{val: "^st", want: "\"^st\""},
-							&ruleIRefExpr{index: 133 /* st_expr */},
+							&ruleIRefExpr{index: 141 /* st_expr */},
 						},
 					},
 					&ruleIRefExpr{index: 2 /* stmtRoot */},
@@ -68,7 +107,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&ruleIRefExpr{index: 3 /* stmtLines */},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -95,8 +134,8 @@ var g = &grammar{
 					},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 130 /* comment */},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 138 /* comment */},
+							&ruleIRefExpr{index: 134 /* sp */},
 							&zeroOrOneExpr{
 								expr: &ruleIRefExpr{index: 3 /* stmtLines */},
 							},
@@ -116,7 +155,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: ";", want: "\";\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -136,14 +175,14 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&litMatcher{val: "//", want: "\"//\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&litMatcher{val: "#EnableDice", want: "\"#EnableDice\""},
-						&ruleIRefExpr{index: 128 /* sp1x */},
+						&ruleIRefExpr{index: 136 /* sp1x */},
 						&labeledExpr{
 							label: "id",
-							expr:  &ruleIRefExpr{index: 101 /* identifier */},
+							expr:  &ruleIRefExpr{index: 108 /* identifier */},
 						},
-						&ruleIRefExpr{index: 128 /* sp1x */},
+						&ruleIRefExpr{index: 136 /* sp1x */},
 						&labeledExpr{
 							label: "on",
 							expr: &choiceExpr{
@@ -154,7 +193,7 @@ var g = &grammar{
 							},
 							textCapture: true,
 						},
-						&ruleIRefExpr{index: 131 /* commentLineRest */},
+						&ruleIRefExpr{index: 139 /* commentLineRest */},
 					},
 				},
 			},
@@ -191,19 +230,19 @@ var g = &grammar{
 									alternatives: []any{
 										&seqExpr{
 											exprs: []any{
-												&ruleIRefExpr{index: 129 /* spNoCR */},
+												&ruleIRefExpr{index: 137 /* spNoCR */},
 												&litMatcher{val: "\n", want: "\"\\n\""},
 											},
 										},
 										&seqExpr{
 											exprs: []any{
-												&ruleIRefExpr{index: 126 /* sp */},
+												&ruleIRefExpr{index: 134 /* sp */},
 												&litMatcher{val: ";", want: "\";\""},
 											},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -220,7 +259,7 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&litMatcher{val: "break", want: "\"break\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -232,7 +271,7 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&litMatcher{val: "continue", want: "\"continue\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -246,7 +285,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "return", want: "\"return\""},
-								&ruleIRefExpr{index: 128 /* sp1x */},
+								&ruleIRefExpr{index: 136 /* sp1x */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
@@ -256,7 +295,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "return", want: "\"return\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -272,7 +311,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "while", want: "\"while\""},
-								&ruleIRefExpr{index: 128 /* sp1x */},
+								&ruleIRefExpr{index: 136 /* sp1x */},
 							},
 						},
 					},
@@ -281,7 +320,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&ruleIRefExpr{index: 26 /* exprRoot */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -301,21 +340,21 @@ var g = &grammar{
 							&seqExpr{
 								exprs: []any{
 									&litMatcher{val: "{", want: "\"{\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&litMatcher{val: "}", want: "\"}\""},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
 									&litMatcher{val: "{", want: "\"{\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&ruleIRefExpr{index: 2 /* stmtRoot */},
 									&litMatcher{val: "}", want: "\"}\""},
 								},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -328,13 +367,13 @@ var g = &grammar{
 						alternatives: []any{
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&ruleIRefExpr{index: 12 /* block */},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 128 /* sp1x */},
+									&ruleIRefExpr{index: 136 /* sp1x */},
 									&ruleIRefExpr{index: 14 /* stmtIf */},
 								},
 							},
@@ -348,7 +387,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "if", want: "\"if\""},
-					&ruleIRefExpr{index: 128 /* sp1x */},
+					&ruleIRefExpr{index: 136 /* sp1x */},
 					&choiceExpr{
 						alternatives: []any{
 							&seqExpr{
@@ -358,7 +397,7 @@ var g = &grammar{
 										expr: &seqExpr{
 											exprs: []any{
 												&ruleIRefExpr{index: 26 /* exprRoot */},
-												&ruleIRefExpr{index: 126 /* sp */},
+												&ruleIRefExpr{index: 134 /* sp */},
 											},
 										},
 									},
@@ -390,9 +429,9 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "(", want: "\"(\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: ")", want: "\")\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -403,7 +442,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "(", want: "\"(\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -413,9 +452,9 @@ var g = &grammar{
 									exprs: []any{
 										&labeledExpr{
 											label: "id",
-											expr:  &ruleIRefExpr{index: 101 /* identifier */},
+											expr:  &ruleIRefExpr{index: 108 /* identifier */},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -429,12 +468,12 @@ var g = &grammar{
 													expr: &seqExpr{
 														exprs: []any{
 															&litMatcher{val: ",", want: "\",\""},
-															&ruleIRefExpr{index: 126 /* sp */},
+															&ruleIRefExpr{index: 134 /* sp */},
 															&labeledExpr{
 																label: "id2",
-																expr:  &ruleIRefExpr{index: 101 /* identifier */},
+																expr:  &ruleIRefExpr{index: 108 /* identifier */},
 															},
-															&ruleIRefExpr{index: 126 /* sp */},
+															&ruleIRefExpr{index: 134 /* sp */},
 														},
 													},
 												},
@@ -445,7 +484,7 @@ var g = &grammar{
 										},
 									},
 									&litMatcher{val: ")", want: "\")\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 								},
 							},
 						},
@@ -463,12 +502,12 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "func", want: "\"func\""},
-								&ruleIRefExpr{index: 128 /* sp1x */},
+								&ruleIRefExpr{index: 136 /* sp1x */},
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -478,7 +517,7 @@ var g = &grammar{
 							exprs: []any{
 								&ruleIRefExpr{index: 15 /* func_def_params */},
 								&litMatcher{val: "{", want: "\"{\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -494,7 +533,7 @@ var g = &grammar{
 									textCapture: true,
 								},
 								&litMatcher{val: "}", want: "\"}\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -512,9 +551,9 @@ var g = &grammar{
 							exprs: []any{
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -523,7 +562,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "=", want: "\"=\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
@@ -543,9 +582,9 @@ var g = &grammar{
 								&litMatcher{val: "&", want: "\"&\""},
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -554,7 +593,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "=", want: "\"=\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -581,9 +620,9 @@ var g = &grammar{
 								&litMatcher{val: "&", want: "\"&\""},
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -594,9 +633,9 @@ var g = &grammar{
 								&litMatcher{val: ".", want: "\".\""},
 								&labeledExpr{
 									label: "id2",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -604,9 +643,9 @@ var g = &grammar{
 						run: (*parser).call_onstmtAssignType3_14,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: "=", want: "\"=\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
@@ -624,14 +663,14 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "this", want: "\"this\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: ".", want: "\".\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -640,7 +679,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "=", want: "\"=\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
@@ -659,9 +698,9 @@ var g = &grammar{
 							exprs: []any{
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -670,12 +709,12 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: ".", want: "\".\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&labeledExpr{
 									label: "id2",
-									expr:  &ruleIRefExpr{index: 101 /* identifier */},
+									expr:  &ruleIRefExpr{index: 108 /* identifier */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -684,7 +723,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "=", want: "\"=\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
@@ -698,14 +737,14 @@ var g = &grammar{
 				run: (*parser).call_onstmtAssignType6_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 30 /* exprSlice */},
+						&ruleIRefExpr{index: 33 /* exprSlice */},
 						&litMatcher{val: "[", want: "\"[\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 26 /* exprRoot */},
 						&litMatcher{val: "]", want: "\"]\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&litMatcher{val: "=", want: "\"=\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 26 /* exprRoot */},
 					},
 				},
@@ -717,10 +756,10 @@ var g = &grammar{
 				run: (*parser).call_onstmtAssignType7_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 30 /* exprSlice */},
-						&ruleIRefExpr{index: 28 /* _sliceSuffix */},
+						&ruleIRefExpr{index: 33 /* exprSlice */},
+						&ruleIRefExpr{index: 31 /* _sliceSuffix */},
 						&litMatcher{val: "=", want: "\"=\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 26 /* exprRoot */},
 					},
 				},
@@ -773,17 +812,17 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 22 /* stmtAssignType6 */},
+								expr: &ruleIRefExpr{index: 23 /* stmtAssignType7 */},
 							},
-							&ruleIRefExpr{index: 22 /* stmtAssignType6 */},
+							&ruleIRefExpr{index: 23 /* stmtAssignType7 */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 23 /* stmtAssignType7 */},
+								expr: &ruleIRefExpr{index: 22 /* stmtAssignType6 */},
 							},
-							&ruleIRefExpr{index: 23 /* stmtAssignType7 */},
+							&ruleIRefExpr{index: 22 /* stmtAssignType6 */},
 						},
 					},
 				},
@@ -798,8 +837,8 @@ var g = &grammar{
 							&andExpr{
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 106 /* subX */},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 114 /* subX */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&charClassMatcher{
 											val:   "[-+*/%^dDcCaA&|?<>=]",
 											chars: []rune{'-', '+', '*', '/', '%', '^', 'd', 'D', 'c', 'C', 'a', 'A', '&', '|', '?', '<', '>', '='},
@@ -810,7 +849,7 @@ var g = &grammar{
 							&choiceExpr{
 								alternatives: []any{
 									&ruleIRefExpr{index: 24 /* stmtAssign */},
-									&ruleIRefExpr{index: 30 /* exprSlice */},
+									&ruleIRefExpr{index: 33 /* exprSlice */},
 								},
 							},
 						},
@@ -818,9 +857,9 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 106 /* subX */},
+								expr: &ruleIRefExpr{index: 114 /* subX */},
 							},
-							&ruleIRefExpr{index: 106 /* subX */},
+							&ruleIRefExpr{index: 114 /* subX */},
 						},
 					},
 				},
@@ -832,7 +871,7 @@ var g = &grammar{
 				alternatives: []any{
 					&ruleIRefExpr{index: 25 /* nestedBoost */},
 					&ruleIRefExpr{index: 24 /* stmtAssign */},
-					&ruleIRefExpr{index: 30 /* exprSlice */},
+					&ruleIRefExpr{index: 33 /* exprSlice */},
 				},
 			},
 		},
@@ -843,13 +882,13 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&litMatcher{val: ":", want: "\":\""},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 134 /* sp */},
 							&choiceExpr{
 								alternatives: []any{
 									&ruleIRefExpr{index: 26 /* exprRoot */},
 									&actionExpr{
 										run:  (*parser).call_on_step_7,
-										expr: &ruleIRefExpr{index: 126 /* sp */},
+										expr: &ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -857,41 +896,100 @@ var g = &grammar{
 					},
 					&actionExpr{
 						run:  (*parser).call_on_step_9,
-						expr: &ruleIRefExpr{index: 126 /* sp */},
+						expr: &ruleIRefExpr{index: 134 /* sp */},
+					},
+				},
+			},
+		},
+		{
+			name: "_sliceSuffixBody",
+			expr: &seqExpr{
+				exprs: []any{
+					&choiceExpr{
+						alternatives: []any{
+							&ruleIRefExpr{index: 26 /* exprRoot */},
+							&actionExpr{
+								run:  (*parser).call_on_sliceSuffixBody_4,
+								expr: &ruleIRefExpr{index: 134 /* sp */},
+							},
+						},
+					},
+					&litMatcher{val: ":", want: "\":\""},
+					&ruleIRefExpr{index: 134 /* sp */},
+					&choiceExpr{
+						alternatives: []any{
+							&ruleIRefExpr{index: 26 /* exprRoot */},
+							&actionExpr{
+								run:  (*parser).call_on_sliceSuffixBody_10,
+								expr: &ruleIRefExpr{index: 134 /* sp */},
+							},
+						},
+					},
+					&ruleIRefExpr{index: 27 /* _step */},
+					&ruleIRefExpr{index: 134 /* sp */},
+					&litMatcher{val: "]", want: "\"]\""},
+					&ruleIRefExpr{index: 134 /* sp */},
+				},
+			},
+		},
+		{
+			name: "_sliceSuffixNormal",
+			expr: &seqExpr{
+				exprs: []any{
+					&litMatcher{val: "[", want: "\"[\""},
+					&ruleIRefExpr{index: 134 /* sp */},
+					&ruleIRefExpr{index: 28 /* _sliceSuffixBody */},
+				},
+			},
+		},
+		{
+			name: "_sliceSuffixNoColon",
+			expr: &seqExpr{
+				exprs: []any{
+					&litMatcher{val: "[", want: "\"[\""},
+					&ruleIRefExpr{index: 134 /* sp */},
+					&choiceExpr{
+						alternatives: []any{
+							&seqExpr{
+								exprs: []any{
+									&andCodeExpr{run: (*parser).call_on_sliceSuffixNoColon_6},
+									&ruleIRefExpr{index: 28 /* _sliceSuffixBody */},
+								},
+							},
+							&seqExpr{
+								exprs: []any{
+									&andCodeExpr{run: (*parser).call_on_sliceSuffixNoColon_9},
+									&choiceExpr{
+										alternatives: []any{
+											&seqExpr{
+												exprs: []any{
+													&ruleIRefExpr{index: 28 /* _sliceSuffixBody */},
+													&andCodeExpr{run: (*parser).call_on_sliceSuffixNoColon_13},
+												},
+											},
+											&andCodeExpr{run: (*parser).call_on_sliceSuffixNoColon_14},
+										},
+									},
+								},
+							},
+						},
 					},
 				},
 			},
 		},
 		{
 			name: "_sliceSuffix",
-			expr: &seqExpr{
-				exprs: []any{
-					&litMatcher{val: "[", want: "\"[\""},
-					&ruleIRefExpr{index: 126 /* sp */},
-					&choiceExpr{
-						alternatives: []any{
-							&ruleIRefExpr{index: 26 /* exprRoot */},
-							&actionExpr{
-								run:  (*parser).call_on_sliceSuffix_6,
-								expr: &ruleIRefExpr{index: 126 /* sp */},
+			expr: &choiceExpr{
+				alternatives: []any{
+					&seqExpr{
+						exprs: []any{
+							&andExpr{
+								expr: &ruleIRefExpr{index: 29 /* _sliceSuffixNormal */},
 							},
+							&ruleIRefExpr{index: 29 /* _sliceSuffixNormal */},
 						},
 					},
-					&litMatcher{val: ":", want: "\":\""},
-					&ruleIRefExpr{index: 126 /* sp */},
-					&choiceExpr{
-						alternatives: []any{
-							&ruleIRefExpr{index: 26 /* exprRoot */},
-							&actionExpr{
-								run:  (*parser).call_on_sliceSuffix_12,
-								expr: &ruleIRefExpr{index: 126 /* sp */},
-							},
-						},
-					},
-					&ruleIRefExpr{index: 27 /* _step */},
-					&ruleIRefExpr{index: 126 /* sp */},
-					&litMatcher{val: "]", want: "\"]\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 30 /* _sliceSuffixNoColon */},
 				},
 			},
 		},
@@ -901,8 +999,8 @@ var g = &grammar{
 				run: (*parser).call_onexprSliceType1_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 34 /* exprTernary */},
-						&ruleIRefExpr{index: 28 /* _sliceSuffix */},
+						&ruleIRefExpr{index: 39 /* exprTernary */},
+						&ruleIRefExpr{index: 31 /* _sliceSuffix */},
 						&notExpr{
 							expr: &litMatcher{val: "=", want: "\"=\""},
 						},
@@ -917,12 +1015,41 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 29 /* exprSliceType1 */},
+								expr: &ruleIRefExpr{index: 32 /* exprSliceType1 */},
 							},
-							&ruleIRefExpr{index: 29 /* exprSliceType1 */},
+							&ruleIRefExpr{index: 32 /* exprSliceType1 */},
 						},
 					},
-					&ruleIRefExpr{index: 34 /* exprTernary */},
+					&ruleIRefExpr{index: 39 /* exprTernary */},
+				},
+			},
+		},
+		{
+			name: "_exprLogicOrNoColon",
+			expr: &choiceExpr{
+				alternatives: []any{
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_exprLogicOrNoColon_3},
+							&ruleIRefExpr{index: 40 /* exprLogicOr */},
+						},
+					},
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_exprLogicOrNoColon_6},
+							&choiceExpr{
+								alternatives: []any{
+									&seqExpr{
+										exprs: []any{
+											&ruleIRefExpr{index: 40 /* exprLogicOr */},
+											&andCodeExpr{run: (*parser).call_on_exprLogicOrNoColon_10},
+										},
+									},
+									&andCodeExpr{run: (*parser).call_on_exprLogicOrNoColon_11},
+								},
+							},
+						},
+					},
 				},
 			},
 		},
@@ -934,10 +1061,10 @@ var g = &grammar{
 						run: (*parser).call_onexprValueIfExists_2,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 35 /* exprLogicOr */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: "?", want: "\"?\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -945,8 +1072,8 @@ var g = &grammar{
 						run: (*parser).call_onexprValueIfExists_8,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 35 /* exprLogicOr */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -961,10 +1088,10 @@ var g = &grammar{
 						run: (*parser).call_onexprTernaryType1_2,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 35 /* exprLogicOr */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: "?", want: "\"?\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -972,10 +1099,10 @@ var g = &grammar{
 						run: (*parser).call_onexprTernaryType1_8,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 35 /* exprLogicOr */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: ":", want: "\":\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -983,8 +1110,46 @@ var g = &grammar{
 						run: (*parser).call_onexprTernaryType1_14,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 35 /* exprLogicOr */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "exprTernaryType1NoColon",
+			expr: &seqExpr{
+				exprs: []any{
+					&actionExpr{
+						run: (*parser).call_onexprTernaryType1NoColon_2,
+						expr: &seqExpr{
+							exprs: []any{
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&litMatcher{val: "?", want: "\"?\""},
+								&ruleIRefExpr{index: 134 /* sp */},
+							},
+						},
+					},
+					&actionExpr{
+						run: (*parser).call_onexprTernaryType1NoColon_8,
+						expr: &seqExpr{
+							exprs: []any{
+								&ruleIRefExpr{index: 34 /* _exprLogicOrNoColon */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&litMatcher{val: ":", want: "\":\""},
+								&ruleIRefExpr{index: 134 /* sp */},
+							},
+						},
+					},
+					&actionExpr{
+						run: (*parser).call_onexprTernaryType1NoColon_14,
+						expr: &seqExpr{
+							exprs: []any{
+								&ruleIRefExpr{index: 40 /* exprLogicOr */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -997,7 +1162,7 @@ var g = &grammar{
 				exprs: []any{
 					&actionExpr{
 						run:  (*parser).call_onexprTernaryType2_2,
-						expr: &ruleIRefExpr{index: 31 /* exprValueIfExists */},
+						expr: &ruleIRefExpr{index: 35 /* exprValueIfExists */},
 					},
 					&actionExpr{
 						run: (*parser).call_onexprTernaryType2_4,
@@ -1007,8 +1172,8 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: ",", want: "\",\""},
-										&ruleIRefExpr{index: 126 /* sp */},
-										&ruleIRefExpr{index: 31 /* exprValueIfExists */},
+										&ruleIRefExpr{index: 134 /* sp */},
+										&ruleIRefExpr{index: 35 /* exprValueIfExists */},
 									},
 								},
 							},
@@ -1024,20 +1189,28 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 32 /* exprTernaryType1 */},
+								expr: &ruleIRefExpr{index: 36 /* exprTernaryType1 */},
 							},
-							&ruleIRefExpr{index: 32 /* exprTernaryType1 */},
+							&ruleIRefExpr{index: 36 /* exprTernaryType1 */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 33 /* exprTernaryType2 */},
+								expr: &ruleIRefExpr{index: 37 /* exprTernaryType1NoColon */},
 							},
-							&ruleIRefExpr{index: 33 /* exprTernaryType2 */},
+							&ruleIRefExpr{index: 37 /* exprTernaryType1NoColon */},
 						},
 					},
-					&ruleIRefExpr{index: 35 /* exprLogicOr */},
+					&seqExpr{
+						exprs: []any{
+							&andExpr{
+								expr: &ruleIRefExpr{index: 38 /* exprTernaryType2 */},
+							},
+							&ruleIRefExpr{index: 38 /* exprTernaryType2 */},
+						},
+					},
+					&ruleIRefExpr{index: 40 /* exprLogicOr */},
 				},
 			},
 		},
@@ -1045,7 +1218,7 @@ var g = &grammar{
 			name: "exprLogicOr",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 36 /* exprLogicAnd */},
+					&ruleIRefExpr{index: 41 /* exprLogicAnd */},
 					&zeroOrMoreExpr{
 						expr: &seqExpr{
 							exprs: []any{
@@ -1053,14 +1226,14 @@ var g = &grammar{
 									run: (*parser).call_onexprLogicOr_5,
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 118 /* logicOr */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 126 /* logicOr */},
 										},
 									},
 								},
 								&actionExpr{
 									run:  (*parser).call_onexprLogicOr_9,
-									expr: &ruleIRefExpr{index: 36 /* exprLogicAnd */},
+									expr: &ruleIRefExpr{index: 41 /* exprLogicAnd */},
 								},
 								&codeExpr{
 									run: (*parser).call_onexprLogicOr_11,
@@ -1075,15 +1248,15 @@ var g = &grammar{
 			name: "exprLogicAnd",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 37 /* exprBitwiseOr */},
+					&ruleIRefExpr{index: 42 /* exprBitwiseOr */},
 					&zeroOrMoreExpr{
 						expr: &actionExpr{
 							run: (*parser).call_onexprLogicAnd_4,
 							expr: &seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
-									&ruleIRefExpr{index: 119 /* logicAnd */},
-									&ruleIRefExpr{index: 37 /* exprBitwiseOr */},
+									&ruleIRefExpr{index: 134 /* sp */},
+									&ruleIRefExpr{index: 127 /* logicAnd */},
+									&ruleIRefExpr{index: 42 /* exprBitwiseOr */},
 								},
 							},
 						},
@@ -1098,20 +1271,20 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andCodeExpr{run: (*parser).call_onexprBitwiseOr_3},
-							&ruleIRefExpr{index: 39 /* exprCompare */},
+							&ruleIRefExpr{index: 44 /* exprCompare */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 38 /* exprBitwiseAnd */},
+							&ruleIRefExpr{index: 43 /* exprBitwiseAnd */},
 							&zeroOrMoreExpr{
 								expr: &actionExpr{
 									run: (*parser).call_onexprBitwiseOr_8,
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 116 /* bitwiseOr */},
-											&ruleIRefExpr{index: 38 /* exprBitwiseAnd */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 124 /* bitwiseOr */},
+											&ruleIRefExpr{index: 43 /* exprBitwiseAnd */},
 										},
 									},
 								},
@@ -1125,15 +1298,15 @@ var g = &grammar{
 			name: "exprBitwiseAnd",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 39 /* exprCompare */},
+					&ruleIRefExpr{index: 44 /* exprCompare */},
 					&zeroOrMoreExpr{
 						expr: &actionExpr{
 							run: (*parser).call_onexprBitwiseAnd_4,
 							expr: &seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
-									&ruleIRefExpr{index: 117 /* bitwiseAnd */},
-									&ruleIRefExpr{index: 39 /* exprCompare */},
+									&ruleIRefExpr{index: 134 /* sp */},
+									&ruleIRefExpr{index: 125 /* bitwiseAnd */},
+									&ruleIRefExpr{index: 44 /* exprCompare */},
 								},
 							},
 						},
@@ -1145,19 +1318,19 @@ var g = &grammar{
 			name: "exprCompare",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 40 /* exprAdditive */},
+					&ruleIRefExpr{index: 45 /* exprAdditive */},
 					&zeroOrMoreExpr{
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&actionExpr{
 											run: (*parser).call_onexprCompare_7,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 120 /* lt */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 128 /* lt */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1165,8 +1338,8 @@ var g = &grammar{
 											run: (*parser).call_onexprCompare_11,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 122 /* le */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 130 /* le */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1174,8 +1347,8 @@ var g = &grammar{
 											run: (*parser).call_onexprCompare_15,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 124 /* eq */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 132 /* eq */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1183,8 +1356,8 @@ var g = &grammar{
 											run: (*parser).call_onexprCompare_19,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 125 /* ne */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 133 /* ne */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1192,8 +1365,8 @@ var g = &grammar{
 											run: (*parser).call_onexprCompare_23,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 123 /* ge */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 131 /* ge */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1201,8 +1374,8 @@ var g = &grammar{
 											run: (*parser).call_onexprCompare_27,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 121 /* gt */},
-													&ruleIRefExpr{index: 40 /* exprAdditive */},
+													&ruleIRefExpr{index: 129 /* gt */},
+													&ruleIRefExpr{index: 45 /* exprAdditive */},
 												},
 											},
 										},
@@ -1218,19 +1391,19 @@ var g = &grammar{
 			name: "exprAdditive",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 41 /* exprMultiplicative */},
+					&ruleIRefExpr{index: 46 /* exprMultiplicative */},
 					&zeroOrMoreExpr{
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&actionExpr{
 											run: (*parser).call_onexprAdditive_7,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 109 /* add */},
-													&ruleIRefExpr{index: 41 /* exprMultiplicative */},
+													&ruleIRefExpr{index: 117 /* add */},
+													&ruleIRefExpr{index: 46 /* exprMultiplicative */},
 												},
 											},
 										},
@@ -1238,8 +1411,8 @@ var g = &grammar{
 											run: (*parser).call_onexprAdditive_11,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 110 /* minus */},
-													&ruleIRefExpr{index: 41 /* exprMultiplicative */},
+													&ruleIRefExpr{index: 118 /* minus */},
+													&ruleIRefExpr{index: 46 /* exprMultiplicative */},
 												},
 											},
 										},
@@ -1255,19 +1428,19 @@ var g = &grammar{
 			name: "exprMultiplicative",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 42 /* exprNullCoalescing */},
+					&ruleIRefExpr{index: 47 /* exprNullCoalescing */},
 					&zeroOrMoreExpr{
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&actionExpr{
 											run: (*parser).call_onexprMultiplicative_7,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 111 /* multiply */},
-													&ruleIRefExpr{index: 43 /* exprExp */},
+													&ruleIRefExpr{index: 119 /* multiply */},
+													&ruleIRefExpr{index: 48 /* exprExp */},
 												},
 											},
 										},
@@ -1275,8 +1448,8 @@ var g = &grammar{
 											run: (*parser).call_onexprMultiplicative_11,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 112 /* divide */},
-													&ruleIRefExpr{index: 43 /* exprExp */},
+													&ruleIRefExpr{index: 120 /* divide */},
+													&ruleIRefExpr{index: 48 /* exprExp */},
 												},
 											},
 										},
@@ -1284,8 +1457,8 @@ var g = &grammar{
 											run: (*parser).call_onexprMultiplicative_15,
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 113 /* modulus */},
-													&ruleIRefExpr{index: 43 /* exprExp */},
+													&ruleIRefExpr{index: 121 /* modulus */},
+													&ruleIRefExpr{index: 48 /* exprExp */},
 												},
 											},
 										},
@@ -1301,15 +1474,15 @@ var g = &grammar{
 			name: "exprNullCoalescing",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 43 /* exprExp */},
+					&ruleIRefExpr{index: 48 /* exprExp */},
 					&zeroOrMoreExpr{
 						expr: &actionExpr{
 							run: (*parser).call_onexprNullCoalescing_4,
 							expr: &seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
-									&ruleIRefExpr{index: 115 /* nullCoalescing */},
-									&ruleIRefExpr{index: 43 /* exprExp */},
+									&ruleIRefExpr{index: 134 /* sp */},
+									&ruleIRefExpr{index: 123 /* nullCoalescing */},
+									&ruleIRefExpr{index: 48 /* exprExp */},
 								},
 							},
 						},
@@ -1321,15 +1494,15 @@ var g = &grammar{
 			name: "exprExp",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 44 /* exprUnaryNeg */},
+					&ruleIRefExpr{index: 49 /* exprUnaryNeg */},
 					&zeroOrMoreExpr{
 						expr: &actionExpr{
 							run: (*parser).call_onexprExp_4,
 							expr: &seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
-									&ruleIRefExpr{index: 114 /* exponentiation */},
-									&ruleIRefExpr{index: 44 /* exprUnaryNeg */},
+									&ruleIRefExpr{index: 134 /* sp */},
+									&ruleIRefExpr{index: 122 /* exponentiation */},
+									&ruleIRefExpr{index: 49 /* exprUnaryNeg */},
 								},
 							},
 						},
@@ -1345,12 +1518,12 @@ var g = &grammar{
 						run: (*parser).call_onexprUnaryNeg_2,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 110 /* minus */},
-								&ruleIRefExpr{index: 71 /* exprDice */},
+								&ruleIRefExpr{index: 118 /* minus */},
+								&ruleIRefExpr{index: 76 /* exprDice */},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 45 /* exprUnaryPos */},
+					&ruleIRefExpr{index: 50 /* exprUnaryPos */},
 				},
 			},
 		},
@@ -1362,12 +1535,12 @@ var g = &grammar{
 						run: (*parser).call_onexprUnaryPos_2,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 109 /* add */},
-								&ruleIRefExpr{index: 71 /* exprDice */},
+								&ruleIRefExpr{index: 117 /* add */},
+								&ruleIRefExpr{index: 76 /* exprDice */},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 71 /* exprDice */},
+					&ruleIRefExpr{index: 76 /* exprDice */},
 				},
 			},
 		},
@@ -1375,8 +1548,8 @@ var g = &grammar{
 			name: "nos",
 			expr: &choiceExpr{
 				alternatives: []any{
-					&ruleIRefExpr{index: 85 /* number */},
-					&ruleIRefExpr{index: 105 /* sub */},
+					&ruleIRefExpr{index: 92 /* number */},
+					&ruleIRefExpr{index: 113 /* sub */},
 				},
 			},
 		},
@@ -1409,7 +1582,7 @@ var g = &grammar{
 										},
 									},
 								},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1438,7 +1611,7 @@ var g = &grammar{
 										},
 									},
 								},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1459,7 +1632,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "dh", want: "\"dh\""},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1472,7 +1645,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "dl", want: "\"dl\""},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1492,7 +1665,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "min", want: "\"min\""},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1501,7 +1674,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "max", want: "\"max\""},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1537,12 +1710,12 @@ var g = &grammar{
 			name: "_diceType1",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&charClassMatcher{
 						val:   "[dD]",
 						chars: []rune{'d', 'D'},
 					},
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 				},
 			},
 		},
@@ -1554,7 +1727,7 @@ var g = &grammar{
 						val:   "[dD]",
 						chars: []rune{'d', 'D'},
 					},
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 				},
 			},
 		},
@@ -1562,7 +1735,7 @@ var g = &grammar{
 			name: "_diceType3",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&charClassMatcher{
 						val:   "[dD]",
 						chars: []rune{'d', 'D'},
@@ -1575,7 +1748,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&notExpr{
-						expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+						expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 					},
 					&notExpr{
 						expr: &choiceExpr{
@@ -1603,7 +1776,7 @@ var g = &grammar{
 							&litMatcher{val: "優勢", want: "\"優勢\""},
 							&litMatcher{val: "劣势", want: "\"劣势\""},
 							&litMatcher{val: "劣勢", want: "\"劣勢\""},
-							&ruleIRefExpr{index: 55 /* _diceBoundary */},
+							&ruleIRefExpr{index: 60 /* _diceBoundary */},
 						},
 					},
 				},
@@ -1622,12 +1795,12 @@ var g = &grammar{
 					},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 46 /* nos */},
+							&ruleIRefExpr{index: 51 /* nos */},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 49 /* _diceMod */},
+								expr: &ruleIRefExpr{index: 54 /* _diceMod */},
 							},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 50 /* _diceModType2 */},
+								expr: &ruleIRefExpr{index: 55 /* _diceModType2 */},
 							},
 						},
 					},
@@ -1647,17 +1820,17 @@ var g = &grammar{
 					},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 46 /* nos */},
+							&ruleIRefExpr{index: 51 /* nos */},
 							&zeroOrOneExpr{
 								expr: &choiceExpr{
 									alternatives: []any{
-										&ruleIRefExpr{index: 51 /* _dicePearMod */},
-										&ruleIRefExpr{index: 49 /* _diceMod */},
+										&ruleIRefExpr{index: 56 /* _dicePearMod */},
+										&ruleIRefExpr{index: 54 /* _diceMod */},
 									},
 								},
 							},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 50 /* _diceModType2 */},
+								expr: &ruleIRefExpr{index: 55 /* _diceModType2 */},
 							},
 						},
 					},
@@ -1678,10 +1851,10 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 49 /* _diceMod */},
+								expr: &ruleIRefExpr{index: 54 /* _diceMod */},
 							},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 50 /* _diceModType2 */},
+								expr: &ruleIRefExpr{index: 55 /* _diceModType2 */},
 							},
 						},
 					},
@@ -1704,13 +1877,13 @@ var g = &grammar{
 							&zeroOrOneExpr{
 								expr: &choiceExpr{
 									alternatives: []any{
-										&ruleIRefExpr{index: 51 /* _dicePearMod */},
-										&ruleIRefExpr{index: 49 /* _diceMod */},
+										&ruleIRefExpr{index: 56 /* _dicePearMod */},
+										&ruleIRefExpr{index: 54 /* _diceMod */},
 									},
 								},
 							},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 50 /* _diceModType2 */},
+								expr: &ruleIRefExpr{index: 55 /* _diceModType2 */},
 							},
 						},
 					},
@@ -1724,11 +1897,11 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&andExpr{
-							expr: &ruleIRefExpr{index: 53 /* _diceType2 */},
+							expr: &ruleIRefExpr{index: 58 /* _diceType2 */},
 						},
-						&ruleIRefExpr{index: 47 /* detailStart */},
-						&ruleIRefExpr{index: 57 /* _diceExpr1 */},
-						&ruleIRefExpr{index: 48 /* detailEnd */},
+						&ruleIRefExpr{index: 52 /* detailStart */},
+						&ruleIRefExpr{index: 62 /* _diceExpr1 */},
+						&ruleIRefExpr{index: 53 /* detailEnd */},
 					},
 				},
 			},
@@ -1741,7 +1914,7 @@ var g = &grammar{
 						val:   "[aA]",
 						chars: []rune{'a', 'A'},
 					},
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&zeroOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
@@ -1751,7 +1924,7 @@ var g = &grammar{
 											val:   "[mM]",
 											chars: []rune{'m', 'M'},
 										},
-										&ruleIRefExpr{index: 46 /* nos */},
+										&ruleIRefExpr{index: 51 /* nos */},
 									},
 								},
 								&seqExpr{
@@ -1760,7 +1933,7 @@ var g = &grammar{
 											val:   "[kK]",
 											chars: []rune{'k', 'K'},
 										},
-										&ruleIRefExpr{index: 46 /* nos */},
+										&ruleIRefExpr{index: 51 /* nos */},
 									},
 								},
 								&seqExpr{
@@ -1769,7 +1942,7 @@ var g = &grammar{
 											val:   "[qQ]",
 											chars: []rune{'q', 'Q'},
 										},
-										&ruleIRefExpr{index: 46 /* nos */},
+										&ruleIRefExpr{index: 51 /* nos */},
 									},
 								},
 							},
@@ -1784,15 +1957,15 @@ var g = &grammar{
 				alternatives: []any{
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 46 /* nos */},
-							&ruleIRefExpr{index: 62 /* _wodTypeMain */},
+							&ruleIRefExpr{index: 51 /* nos */},
+							&ruleIRefExpr{index: 67 /* _wodTypeMain */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 62 /* _wodTypeMain */},
+							&ruleIRefExpr{index: 67 /* _wodTypeMain */},
 							&notExpr{
-								expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+								expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 							},
 						},
 					},
@@ -1807,7 +1980,7 @@ var g = &grammar{
 						val:   "[aA]",
 						chars: []rune{'a', 'A'},
 					},
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&zeroOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
@@ -1819,7 +1992,7 @@ var g = &grammar{
 												val:   "[mM]",
 												chars: []rune{'m', 'M'},
 											},
-											&ruleIRefExpr{index: 46 /* nos */},
+											&ruleIRefExpr{index: 51 /* nos */},
 										},
 									},
 								},
@@ -1831,7 +2004,7 @@ var g = &grammar{
 												val:   "[kK]",
 												chars: []rune{'k', 'K'},
 											},
-											&ruleIRefExpr{index: 46 /* nos */},
+											&ruleIRefExpr{index: 51 /* nos */},
 										},
 									},
 								},
@@ -1843,7 +2016,7 @@ var g = &grammar{
 												val:   "[qQ]",
 												chars: []rune{'q', 'Q'},
 											},
-											&ruleIRefExpr{index: 46 /* nos */},
+											&ruleIRefExpr{index: 51 /* nos */},
 										},
 									},
 								},
@@ -1858,7 +2031,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&notExpr{
-						expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+						expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 					},
 					&notExpr{
 						expr: &choiceExpr{
@@ -1884,11 +2057,11 @@ var g = &grammar{
 						alternatives: []any{
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 46 /* nos */},
-									&ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+									&ruleIRefExpr{index: 51 /* nos */},
+									&ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 								},
 							},
-							&ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+							&ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 						},
 					},
 				},
@@ -1908,17 +2081,17 @@ var g = &grammar{
 							alternatives: []any{
 								&seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 46 /* nos */},
-										&ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+										&ruleIRefExpr{index: 51 /* nos */},
+										&ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 									},
 								},
 								&actionExpr{
 									run:  (*parser).call_on_diceCocBonus_8,
-									expr: &ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+									expr: &ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 								},
 							},
 						},
-						&ruleIRefExpr{index: 48 /* detailEnd */},
+						&ruleIRefExpr{index: 53 /* detailEnd */},
 					},
 				},
 			},
@@ -1937,17 +2110,17 @@ var g = &grammar{
 							alternatives: []any{
 								&seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 46 /* nos */},
-										&ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+										&ruleIRefExpr{index: 51 /* nos */},
+										&ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 									},
 								},
 								&actionExpr{
 									run:  (*parser).call_on_diceCocPenalty_8,
-									expr: &ruleIRefExpr{index: 65 /* _cocDiceBoundary */},
+									expr: &ruleIRefExpr{index: 70 /* _cocDiceBoundary */},
 								},
 							},
 						},
-						&ruleIRefExpr{index: 48 /* detailEnd */},
+						&ruleIRefExpr{index: 53 /* detailEnd */},
 					},
 				},
 			},
@@ -1956,12 +2129,12 @@ var g = &grammar{
 			name: "_dcDiceType",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&charClassMatcher{
 						val:   "[cC]",
 						chars: []rune{'c', 'C'},
 					},
-					&ruleIRefExpr{index: 46 /* nos */},
+					&ruleIRefExpr{index: 51 /* nos */},
 					&zeroOrMoreExpr{
 						expr: &seqExpr{
 							exprs: []any{
@@ -1969,7 +2142,7 @@ var g = &grammar{
 									val:   "[mM]",
 									chars: []rune{'m', 'M'},
 								},
-								&ruleIRefExpr{index: 46 /* nos */},
+								&ruleIRefExpr{index: 51 /* nos */},
 							},
 						},
 					},
@@ -1984,7 +2157,7 @@ var g = &grammar{
 						val:   "[fF]",
 						chars: []rune{'f', 'F'},
 					},
-					&ruleIRefExpr{index: 55 /* _diceBoundary */},
+					&ruleIRefExpr{index: 60 /* _diceBoundary */},
 				},
 			},
 		},
@@ -1999,13 +2172,13 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&andCodeExpr{run: (*parser).call_onexprDice_5},
-										&ruleIRefExpr{index: 47 /* detailStart */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
 									},
 								},
 							},
 							&actionExpr{
 								run:  (*parser).call_onexprDice_7,
-								expr: &ruleIRefExpr{index: 48 /* detailEnd */},
+								expr: &ruleIRefExpr{index: 53 /* detailEnd */},
 							},
 						},
 					},
@@ -2016,17 +2189,17 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&andExpr{
-											expr: &ruleIRefExpr{index: 52 /* _diceType1 */},
+											expr: &ruleIRefExpr{index: 57 /* _diceType1 */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
-										&ruleIRefExpr{index: 46 /* nos */},
-										&ruleIRefExpr{index: 57 /* _diceExpr1 */},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
+										&ruleIRefExpr{index: 51 /* nos */},
+										&ruleIRefExpr{index: 62 /* _diceExpr1 */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
 							&zeroOrMoreExpr{
-								expr: &ruleIRefExpr{index: 61 /* _diceExprX */},
+								expr: &ruleIRefExpr{index: 66 /* _diceExprX */},
 							},
 						},
 					},
@@ -2037,16 +2210,16 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&andExpr{
-											expr: &ruleIRefExpr{index: 53 /* _diceType2 */},
+											expr: &ruleIRefExpr{index: 58 /* _diceType2 */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
-										&ruleIRefExpr{index: 58 /* _diceExpr2 */},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
+										&ruleIRefExpr{index: 63 /* _diceExpr2 */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
 							&zeroOrMoreExpr{
-								expr: &ruleIRefExpr{index: 61 /* _diceExprX */},
+								expr: &ruleIRefExpr{index: 66 /* _diceExprX */},
 							},
 						},
 					},
@@ -2058,17 +2231,17 @@ var g = &grammar{
 									exprs: []any{
 										&andCodeExpr{run: (*parser).call_onexprDice_33},
 										&andExpr{
-											expr: &ruleIRefExpr{index: 54 /* _diceType3 */},
+											expr: &ruleIRefExpr{index: 59 /* _diceType3 */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
-										&ruleIRefExpr{index: 46 /* nos */},
-										&ruleIRefExpr{index: 59 /* _diceExpr3 */},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
+										&ruleIRefExpr{index: 51 /* nos */},
+										&ruleIRefExpr{index: 64 /* _diceExpr3 */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
 							&zeroOrMoreExpr{
-								expr: &ruleIRefExpr{index: 61 /* _diceExprX */},
+								expr: &ruleIRefExpr{index: 66 /* _diceExprX */},
 							},
 						},
 					},
@@ -2080,9 +2253,9 @@ var g = &grammar{
 									exprs: []any{
 										&andCodeExpr{run: (*parser).call_onexprDice_45},
 										&andExpr{
-											expr: &ruleIRefExpr{index: 56 /* _diceType4 */},
+											expr: &ruleIRefExpr{index: 61 /* _diceType4 */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
 									},
 								},
 							},
@@ -2090,13 +2263,13 @@ var g = &grammar{
 								run: (*parser).call_onexprDice_49,
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 60 /* _diceExpr4 */},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 65 /* _diceExpr4 */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
 							&zeroOrMoreExpr{
-								expr: &ruleIRefExpr{index: 61 /* _diceExprX */},
+								expr: &ruleIRefExpr{index: 66 /* _diceExprX */},
 							},
 						},
 					},
@@ -2104,13 +2277,13 @@ var g = &grammar{
 						exprs: []any{
 							&andCodeExpr{run: (*parser).call_onexprDice_56},
 							&andExpr{
-								expr: &ruleIRefExpr{index: 66 /* _cocDiceType */},
+								expr: &ruleIRefExpr{index: 71 /* _cocDiceType */},
 							},
-							&ruleIRefExpr{index: 47 /* detailStart */},
+							&ruleIRefExpr{index: 52 /* detailStart */},
 							&choiceExpr{
 								alternatives: []any{
-									&ruleIRefExpr{index: 67 /* _diceCocBonus */},
-									&ruleIRefExpr{index: 68 /* _diceCocPenalty */},
+									&ruleIRefExpr{index: 72 /* _diceCocBonus */},
+									&ruleIRefExpr{index: 73 /* _diceCocPenalty */},
 								},
 							},
 						},
@@ -2123,9 +2296,9 @@ var g = &grammar{
 									exprs: []any{
 										&andCodeExpr{run: (*parser).call_onexprDice_66},
 										&andExpr{
-											expr: &ruleIRefExpr{index: 63 /* _wodDiceType */},
+											expr: &ruleIRefExpr{index: 68 /* _wodDiceType */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
 									},
 								},
 							},
@@ -2139,22 +2312,22 @@ var g = &grammar{
 													exprs: []any{
 														&actionExpr{
 															run:  (*parser).call_onexprDice_74,
-															expr: &ruleIRefExpr{index: 46 /* nos */},
+															expr: &ruleIRefExpr{index: 51 /* nos */},
 														},
-														&ruleIRefExpr{index: 64 /* _wodMain */},
+														&ruleIRefExpr{index: 69 /* _wodMain */},
 													},
 												},
 												&seqExpr{
 													exprs: []any{
-														&ruleIRefExpr{index: 64 /* _wodMain */},
+														&ruleIRefExpr{index: 69 /* _wodMain */},
 														&notExpr{
-															expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+															expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 														},
 													},
 												},
 											},
 										},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
@@ -2168,15 +2341,15 @@ var g = &grammar{
 									exprs: []any{
 										&andCodeExpr{run: (*parser).call_onexprDice_85},
 										&andExpr{
-											expr: &ruleIRefExpr{index: 69 /* _dcDiceType */},
+											expr: &ruleIRefExpr{index: 74 /* _dcDiceType */},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
 									},
 								},
 							},
 							&actionExpr{
 								run:  (*parser).call_onexprDice_89,
-								expr: &ruleIRefExpr{index: 46 /* nos */},
+								expr: &ruleIRefExpr{index: 51 /* nos */},
 							},
 							&actionExpr{
 								run: (*parser).call_onexprDice_91,
@@ -2186,7 +2359,7 @@ var g = &grammar{
 											val:   "[cC]",
 											chars: []rune{'c', 'C'},
 										},
-										&ruleIRefExpr{index: 46 /* nos */},
+										&ruleIRefExpr{index: 51 /* nos */},
 										&zeroOrMoreExpr{
 											expr: &actionExpr{
 												run: (*parser).call_onexprDice_96,
@@ -2196,12 +2369,12 @@ var g = &grammar{
 															val:   "[mM]",
 															chars: []rune{'m', 'M'},
 														},
-														&ruleIRefExpr{index: 46 /* nos */},
+														&ruleIRefExpr{index: 51 /* nos */},
 													},
 												},
 											},
 										},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
 									},
 								},
 							},
@@ -2213,21 +2386,21 @@ var g = &grammar{
 							exprs: []any{
 								&andCodeExpr{run: (*parser).call_onexprDice_103},
 								&andExpr{
-									expr: &ruleIRefExpr{index: 70 /* _fateDiceType */},
+									expr: &ruleIRefExpr{index: 75 /* _fateDiceType */},
 								},
-								&ruleIRefExpr{index: 47 /* detailStart */},
+								&ruleIRefExpr{index: 52 /* detailStart */},
 								&charClassMatcher{
 									val:   "[fF]",
 									chars: []rune{'f', 'F'},
 								},
 								&notExpr{
-									expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+									expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 								},
-								&ruleIRefExpr{index: 48 /* detailEnd */},
+								&ruleIRefExpr{index: 53 /* detailEnd */},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 84 /* value */},
+					&ruleIRefExpr{index: 91 /* value */},
 				},
 			},
 		},
@@ -2245,7 +2418,7 @@ var g = &grammar{
 								alternatives: []any{
 									&actionExpr{
 										run:  (*parser).call_onarray_call_6,
-										expr: &ruleIRefExpr{index: 85 /* number */},
+										expr: &ruleIRefExpr{index: 92 /* number */},
 									},
 									&codeExpr{
 										run: (*parser).call_onarray_call_8,
@@ -2264,7 +2437,7 @@ var g = &grammar{
 								alternatives: []any{
 									&actionExpr{
 										run:  (*parser).call_onarray_call_13,
-										expr: &ruleIRefExpr{index: 85 /* number */},
+										expr: &ruleIRefExpr{index: 92 /* number */},
 									},
 									&codeExpr{
 										run: (*parser).call_onarray_call_15,
@@ -2278,12 +2451,15 @@ var g = &grammar{
 							run: (*parser).call_onarray_call_17,
 							expr: &seqExpr{
 								exprs: []any{
+									&notExpr{
+										expr: &ruleIRefExpr{index: 31 /* _sliceSuffix */},
+									},
 									&litMatcher{val: "[", want: "\"[\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&ruleIRefExpr{index: 26 /* exprRoot */},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&litMatcher{val: "]", want: "\"]\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 								},
 							},
 						},
@@ -2300,12 +2476,15 @@ var g = &grammar{
 							run: (*parser).call_onitem_getX_3,
 							expr: &seqExpr{
 								exprs: []any{
+									&notExpr{
+										expr: &ruleIRefExpr{index: 31 /* _sliceSuffix */},
+									},
 									&litMatcher{val: "[", want: "\"[\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&ruleIRefExpr{index: 26 /* exprRoot */},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&litMatcher{val: "]", want: "\"]\""},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&notExpr{
 										expr: &litMatcher{val: "=", want: "\"=\""},
 									},
@@ -2313,7 +2492,7 @@ var g = &grammar{
 							},
 						},
 						&zeroOrOneExpr{
-							expr: &ruleIRefExpr{index: 78 /* func_invoke */},
+							expr: &ruleIRefExpr{index: 83 /* func_invoke */},
 						},
 					},
 				},
@@ -2325,9 +2504,9 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&andLogicalExpr{
-							expr: &ruleIRefExpr{index: 73 /* item_getX */},
+							expr: &ruleIRefExpr{index: 78 /* item_getX */},
 						},
-						&ruleIRefExpr{index: 73 /* item_getX */},
+						&ruleIRefExpr{index: 78 /* item_getX */},
 					},
 				},
 			},
@@ -2343,17 +2522,17 @@ var g = &grammar{
 							run: (*parser).call_onattr_getX_4,
 							expr: &seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 									&labeledExpr{
 										label: "id",
-										expr:  &ruleIRefExpr{index: 101 /* identifier */},
+										expr:  &ruleIRefExpr{index: 108 /* identifier */},
 									},
-									&ruleIRefExpr{index: 126 /* sp */},
+									&ruleIRefExpr{index: 134 /* sp */},
 								},
 							},
 						},
 						&zeroOrOneExpr{
-							expr: &ruleIRefExpr{index: 78 /* func_invoke */},
+							expr: &ruleIRefExpr{index: 83 /* func_invoke */},
 						},
 					},
 				},
@@ -2365,9 +2544,9 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&andLogicalExpr{
-							expr: &ruleIRefExpr{index: 75 /* attr_getX */},
+							expr: &ruleIRefExpr{index: 80 /* attr_getX */},
 						},
-						&ruleIRefExpr{index: 75 /* attr_getX */},
+						&ruleIRefExpr{index: 80 /* attr_getX */},
 					},
 				},
 			},
@@ -2381,7 +2560,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "(", want: "\"(\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2389,21 +2568,21 @@ var g = &grammar{
 						run: (*parser).call_onfunc_invoke2_6,
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 26 /* exprRoot */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 112 /* _exprRootAllowColon */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&zeroOrMoreExpr{
 									expr: &actionExpr{
 										run: (*parser).call_onfunc_invoke2_11,
 										expr: &seqExpr{
 											exprs: []any{
 												&litMatcher{val: ",", want: "\",\""},
-												&ruleIRefExpr{index: 126 /* sp */},
-												&ruleIRefExpr{index: 26 /* exprRoot */},
+												&ruleIRefExpr{index: 134 /* sp */},
+												&ruleIRefExpr{index: 112 /* _exprRootAllowColon */},
 											},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: ")", want: "\")\""},
 							},
 						},
@@ -2420,7 +2599,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "(", want: "\"(\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: ")", want: "\")\""},
 							},
 						},
@@ -2428,9 +2607,60 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 77 /* func_invoke2 */},
+								expr: &ruleIRefExpr{index: 82 /* func_invoke2 */},
 							},
-							&ruleIRefExpr{index: 77 /* func_invoke2 */},
+							&ruleIRefExpr{index: 82 /* func_invoke2 */},
+						},
+					},
+				},
+			},
+		},
+		{
+			name: "_dictKeyNormal",
+			expr: &seqExpr{
+				exprs: []any{
+					&choiceExpr{
+						alternatives: []any{
+							&ruleIRefExpr{index: 87 /* value_id_without_colon */},
+							&ruleIRefExpr{index: 26 /* exprRoot */},
+						},
+					},
+					&ruleIRefExpr{index: 134 /* sp */},
+					&litMatcher{val: ":", want: "\":\""},
+					&ruleIRefExpr{index: 134 /* sp */},
+				},
+			},
+		},
+		{
+			name: "_dictKeyNoColon",
+			expr: &choiceExpr{
+				alternatives: []any{
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_dictKeyNoColon_3},
+							&ruleIRefExpr{index: 26 /* exprRoot */},
+							&ruleIRefExpr{index: 134 /* sp */},
+							&litMatcher{val: ":", want: "\":\""},
+							&ruleIRefExpr{index: 134 /* sp */},
+						},
+					},
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_dictKeyNoColon_9},
+							&choiceExpr{
+								alternatives: []any{
+									&seqExpr{
+										exprs: []any{
+											&ruleIRefExpr{index: 26 /* exprRoot */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&litMatcher{val: ":", want: "\":\""},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&andCodeExpr{run: (*parser).call_on_dictKeyNoColon_16},
+										},
+									},
+									&andCodeExpr{run: (*parser).call_on_dictKeyNoColon_17},
+								},
+							},
 						},
 					},
 				},
@@ -2446,17 +2676,21 @@ var g = &grammar{
 							exprs: []any{
 								&choiceExpr{
 									alternatives: []any{
-										&ruleIRefExpr{index: 80 /* value_id_without_colon */},
-										&ruleIRefExpr{index: 26 /* exprRoot */},
+										&seqExpr{
+											exprs: []any{
+												&andExpr{
+													expr: &ruleIRefExpr{index: 84 /* _dictKeyNormal */},
+												},
+												&ruleIRefExpr{index: 84 /* _dictKeyNormal */},
+											},
+										},
+										&ruleIRefExpr{index: 85 /* _dictKeyNoColon */},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&litMatcher{val: ":", want: "\":\""},
-								&ruleIRefExpr{index: 126 /* sp */},
 								&ruleIRefExpr{index: 26 /* exprRoot */},
 							},
 						},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -2472,19 +2706,19 @@ var g = &grammar{
 							exprs: []any{
 								&labeledExpr{
 									label: "id",
-									expr:  &ruleIRefExpr{index: 102 /* identifierWithoutColon */},
+									expr:  &ruleIRefExpr{index: 109 /* identifierWithoutColon */},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 78 /* func_invoke */},
+								expr: &ruleIRefExpr{index: 83 /* func_invoke */},
 							},
-							&ruleIRefExpr{index: 74 /* item_get */},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 79 /* item_get */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
 				},
@@ -2497,13 +2731,13 @@ var g = &grammar{
 				expr: &seqExpr{
 					exprs: []any{
 						&litMatcher{val: "[", want: "\"[\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 26 /* exprRoot */},
 						&litMatcher{val: "..", want: "\"..\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&ruleIRefExpr{index: 26 /* exprRoot */},
 						&litMatcher{val: "]", want: "\"]\""},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -2517,7 +2751,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "[", want: "\"[\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2532,14 +2766,14 @@ var g = &grammar{
 										expr: &seqExpr{
 											exprs: []any{
 												&litMatcher{val: ",", want: "\",\""},
-												&ruleIRefExpr{index: 126 /* sp */},
+												&ruleIRefExpr{index: 134 /* sp */},
 												&ruleIRefExpr{index: 26 /* exprRoot */},
 											},
 										},
 									},
 								},
 								&litMatcher{val: "]", want: "\"]\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2556,7 +2790,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "&", want: "\"&\""},
-								&ruleIRefExpr{index: 107 /* parenOpen */},
+								&ruleIRefExpr{index: 115 /* parenOpen */},
 							},
 						},
 					},
@@ -2569,7 +2803,7 @@ var g = &grammar{
 									expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
 									textCapture: true,
 								},
-								&ruleIRefExpr{index: 108 /* parenClose */},
+								&ruleIRefExpr{index: 116 /* parenClose */},
 							},
 						},
 					},
@@ -2586,7 +2820,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "true", want: "\"true\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2595,7 +2829,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "false", want: "\"false\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2604,7 +2838,7 @@ var g = &grammar{
 						expr: &seqExpr{
 							exprs: []any{
 								&litMatcher{val: "null", want: "\"null\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 							},
 						},
 					},
@@ -2615,14 +2849,14 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "this", want: "\"this\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 74 /* item_get */},
-									&ruleIRefExpr{index: 76 /* attr_get */},
+									&ruleIRefExpr{index: 79 /* item_get */},
+									&ruleIRefExpr{index: 81 /* attr_get */},
 								},
 							},
 						},
@@ -2630,10 +2864,10 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 83 /* value_computed */},
+								expr: &ruleIRefExpr{index: 90 /* value_computed */},
 							},
-							&ruleIRefExpr{index: 83 /* value_computed */},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 90 /* value_computed */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
 					&seqExpr{
@@ -2645,17 +2879,17 @@ var g = &grammar{
 										&litMatcher{val: "&", want: "\"&\""},
 										&labeledExpr{
 											label: "id",
-											expr:  &ruleIRefExpr{index: 101 /* identifier */},
+											expr:  &ruleIRefExpr{index: 108 /* identifier */},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
-					&ruleIRefExpr{index: 86 /* float */},
-					&ruleIRefExpr{index: 85 /* number */},
+					&ruleIRefExpr{index: 93 /* float */},
+					&ruleIRefExpr{index: 92 /* number */},
 					&seqExpr{
 						exprs: []any{
 							&actionExpr{
@@ -2665,38 +2899,38 @@ var g = &grammar{
 										&andExpr{
 											expr: &seqExpr{
 												exprs: []any{
-													&ruleIRefExpr{index: 101 /* identifier */},
-													&ruleIRefExpr{index: 129 /* spNoCR */},
+													&ruleIRefExpr{index: 108 /* identifier */},
+													&ruleIRefExpr{index: 137 /* spNoCR */},
 												},
 											},
 										},
-										&ruleIRefExpr{index: 47 /* detailStart */},
+										&ruleIRefExpr{index: 52 /* detailStart */},
 										&labeledExpr{
 											label: "id",
-											expr:  &ruleIRefExpr{index: 101 /* identifier */},
+											expr:  &ruleIRefExpr{index: 108 /* identifier */},
 										},
-										&ruleIRefExpr{index: 48 /* detailEnd */},
-										&ruleIRefExpr{index: 129 /* spNoCR */},
+										&ruleIRefExpr{index: 53 /* detailEnd */},
+										&ruleIRefExpr{index: 137 /* spNoCR */},
 									},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
 									&zeroOrOneExpr{
-										expr: &ruleIRefExpr{index: 78 /* func_invoke */},
+										expr: &ruleIRefExpr{index: 83 /* func_invoke */},
 									},
-									&ruleIRefExpr{index: 74 /* item_get */},
-									&ruleIRefExpr{index: 76 /* attr_get */},
+									&ruleIRefExpr{index: 79 /* item_get */},
+									&ruleIRefExpr{index: 81 /* attr_get */},
 								},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 98 /* fstring */},
+					&ruleIRefExpr{index: 105 /* fstring */},
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 105 /* sub */},
-							&ruleIRefExpr{index: 74 /* item_get */},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 113 /* sub */},
+							&ruleIRefExpr{index: 79 /* item_get */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
 					&seqExpr{
@@ -2706,18 +2940,18 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "[", want: "\"[\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&litMatcher{val: "]", want: "\"]\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
 									&zeroOrOneExpr{
-										expr: &ruleIRefExpr{index: 72 /* array_call */},
+										expr: &ruleIRefExpr{index: 77 /* array_call */},
 									},
-									&ruleIRefExpr{index: 76 /* attr_get */},
+									&ruleIRefExpr{index: 81 /* attr_get */},
 								},
 							},
 						},
@@ -2725,25 +2959,25 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 81 /* value_array_range */},
+								expr: &ruleIRefExpr{index: 88 /* value_array_range */},
 							},
-							&ruleIRefExpr{index: 81 /* value_array_range */},
+							&ruleIRefExpr{index: 88 /* value_array_range */},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 72 /* array_call */},
+								expr: &ruleIRefExpr{index: 77 /* array_call */},
 							},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
 							&andExpr{
-								expr: &ruleIRefExpr{index: 82 /* value_array */},
+								expr: &ruleIRefExpr{index: 89 /* value_array */},
 							},
-							&ruleIRefExpr{index: 82 /* value_array */},
+							&ruleIRefExpr{index: 89 /* value_array */},
 							&zeroOrOneExpr{
-								expr: &ruleIRefExpr{index: 72 /* array_call */},
+								expr: &ruleIRefExpr{index: 77 /* array_call */},
 							},
-							&ruleIRefExpr{index: 76 /* attr_get */},
+							&ruleIRefExpr{index: 81 /* attr_get */},
 						},
 					},
 					&seqExpr{
@@ -2753,16 +2987,16 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "{", want: "\"{\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&litMatcher{val: "}", want: "\"}\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 74 /* item_get */},
-									&ruleIRefExpr{index: 76 /* attr_get */},
+									&ruleIRefExpr{index: 79 /* item_get */},
+									&ruleIRefExpr{index: 81 /* attr_get */},
 								},
 							},
 						},
@@ -2774,7 +3008,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "{", want: "\"{\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -2782,13 +3016,13 @@ var g = &grammar{
 								run: (*parser).call_onvalue_99,
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 79 /* dict_item */},
+										&ruleIRefExpr{index: 86 /* dict_item */},
 										&zeroOrMoreExpr{
 											expr: &seqExpr{
 												exprs: []any{
 													&litMatcher{val: ",", want: "\",\""},
-													&ruleIRefExpr{index: 126 /* sp */},
-													&ruleIRefExpr{index: 79 /* dict_item */},
+													&ruleIRefExpr{index: 134 /* sp */},
+													&ruleIRefExpr{index: 86 /* dict_item */},
 												},
 											},
 										},
@@ -2796,14 +3030,14 @@ var g = &grammar{
 											expr: &litMatcher{val: ",", want: "\",\""},
 										},
 										&litMatcher{val: "}", want: "\"}\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
 							&seqExpr{
 								exprs: []any{
-									&ruleIRefExpr{index: 74 /* item_get */},
-									&ruleIRefExpr{index: 76 /* attr_get */},
+									&ruleIRefExpr{index: 79 /* item_get */},
+									&ruleIRefExpr{index: 81 /* attr_get */},
 								},
 							},
 						},
@@ -2856,8 +3090,8 @@ var g = &grammar{
 					expr: &oneOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
-								&ruleIRefExpr{index: 95 /* strEscape */},
-								&ruleIRefExpr{index: 88 /* strPart1Normal */},
+								&ruleIRefExpr{index: 102 /* strEscape */},
+								&ruleIRefExpr{index: 95 /* strPart1Normal */},
 							},
 						},
 					},
@@ -2894,8 +3128,8 @@ var g = &grammar{
 					expr: &oneOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
-								&ruleIRefExpr{index: 95 /* strEscape */},
-								&ruleIRefExpr{index: 90 /* strPart2Normal */},
+								&ruleIRefExpr{index: 102 /* strEscape */},
+								&ruleIRefExpr{index: 97 /* strPart2Normal */},
 							},
 						},
 					},
@@ -2932,8 +3166,8 @@ var g = &grammar{
 					expr: &oneOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
-								&ruleIRefExpr{index: 95 /* strEscape */},
-								&ruleIRefExpr{index: 92 /* strPart3Normal */},
+								&ruleIRefExpr{index: 102 /* strEscape */},
+								&ruleIRefExpr{index: 99 /* strPart3Normal */},
 							},
 						},
 					},
@@ -2970,8 +3204,8 @@ var g = &grammar{
 					expr: &oneOrMoreExpr{
 						expr: &choiceExpr{
 							alternatives: []any{
-								&ruleIRefExpr{index: 95 /* strEscape */},
-								&ruleIRefExpr{index: 94 /* strPart4Normal */},
+								&ruleIRefExpr{index: 102 /* strEscape */},
+								&ruleIRefExpr{index: 101 /* strPart4Normal */},
 							},
 						},
 					},
@@ -3050,7 +3284,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "{%", want: "\"{%\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&choiceExpr{
 						alternatives: []any{
 							&seqExpr{
@@ -3067,7 +3301,7 @@ var g = &grammar{
 							&andCodeExpr{run: (*parser).call_onfstringStmt_9},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&litMatcher{val: "%}", want: "\"%}\""},
 				},
 			},
@@ -3077,7 +3311,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "{", want: "\"{\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&choiceExpr{
 						alternatives: []any{
 							&seqExpr{
@@ -3094,7 +3328,7 @@ var g = &grammar{
 							&andCodeExpr{run: (*parser).call_onfstringStmt2_9},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&litMatcher{val: "}", want: "\"}\""},
 				},
 			},
@@ -3152,7 +3386,7 @@ var g = &grammar{
 										expr: &seqExpr{
 											exprs: []any{
 												&zeroOrMoreExpr{
-													expr: &ruleIRefExpr{index: 87 /* strPart1 */},
+													expr: &ruleIRefExpr{index: 94 /* strPart1 */},
 												},
 												&litMatcher{val: "'", want: "\"'\""},
 											},
@@ -3171,7 +3405,7 @@ var g = &grammar{
 										expr: &seqExpr{
 											exprs: []any{
 												&zeroOrMoreExpr{
-													expr: &ruleIRefExpr{index: 89 /* strPart2 */},
+													expr: &ruleIRefExpr{index: 96 /* strPart2 */},
 												},
 												&litMatcher{val: "\"", want: "\"\\\"\""},
 											},
@@ -3192,9 +3426,9 @@ var g = &grammar{
 												&zeroOrMoreExpr{
 													expr: &choiceExpr{
 														alternatives: []any{
-															&ruleIRefExpr{index: 91 /* strPart3 */},
-															&ruleIRefExpr{index: 96 /* fstringStmt */},
-															&ruleIRefExpr{index: 97 /* fstringStmt2 */},
+															&ruleIRefExpr{index: 98 /* strPart3 */},
+															&ruleIRefExpr{index: 103 /* fstringStmt */},
+															&ruleIRefExpr{index: 104 /* fstringStmt2 */},
 														},
 													},
 												},
@@ -3217,9 +3451,9 @@ var g = &grammar{
 												&zeroOrMoreExpr{
 													expr: &choiceExpr{
 														alternatives: []any{
-															&ruleIRefExpr{index: 93 /* strPart4 */},
-															&ruleIRefExpr{index: 96 /* fstringStmt */},
-															&ruleIRefExpr{index: 97 /* fstringStmt2 */},
+															&ruleIRefExpr{index: 100 /* strPart4 */},
+															&ruleIRefExpr{index: 103 /* fstringStmt */},
+															&ruleIRefExpr{index: 104 /* fstringStmt2 */},
 														},
 													},
 												},
@@ -3231,7 +3465,7 @@ var g = &grammar{
 							},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3255,9 +3489,9 @@ var g = &grammar{
 			expr: &notExpr{
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 99 /* keywords */},
+						&ruleIRefExpr{index: 106 /* keywords */},
 						&notExpr{
-							expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+							expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 						},
 						&andCodeExpr{run: (*parser).call_onkeywords_test_6},
 					},
@@ -3270,13 +3504,35 @@ var g = &grammar{
 				run: (*parser).call_onidentifier_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 100 /* keywords_test */},
-						&ruleIRefExpr{index: 103 /* xidStart */},
-						&zeroOrMoreExpr{
-							expr: &choiceExpr{
-								alternatives: []any{
-									&ruleIRefExpr{index: 104 /* xidContinue */},
-									&litMatcher{val: ":", want: "\":\""},
+						&ruleIRefExpr{index: 107 /* keywords_test */},
+						&choiceExpr{
+							alternatives: []any{
+								&seqExpr{
+									exprs: []any{
+										&andCodeExpr{run: (*parser).call_onidentifier_6},
+										&ruleIRefExpr{index: 110 /* xidStart */},
+										&zeroOrMoreExpr{
+											expr: &ruleIRefExpr{index: 111 /* xidContinue */},
+										},
+										&zeroOrMoreExpr{
+											expr: &seqExpr{
+												exprs: []any{
+													&litMatcher{val: ":", want: "\":\""},
+													&oneOrMoreExpr{
+														expr: &ruleIRefExpr{index: 111 /* xidContinue */},
+													},
+												},
+											},
+										},
+									},
+								},
+								&seqExpr{
+									exprs: []any{
+										&ruleIRefExpr{index: 110 /* xidStart */},
+										&zeroOrMoreExpr{
+											expr: &ruleIRefExpr{index: 111 /* xidContinue */},
+										},
+									},
 								},
 							},
 						},
@@ -3290,10 +3546,10 @@ var g = &grammar{
 				run: (*parser).call_onidentifierWithoutColon_1,
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 100 /* keywords_test */},
-						&ruleIRefExpr{index: 103 /* xidStart */},
+						&ruleIRefExpr{index: 107 /* keywords_test */},
+						&ruleIRefExpr{index: 110 /* xidStart */},
 						&zeroOrMoreExpr{
-							expr: &ruleIRefExpr{index: 104 /* xidContinue */},
+							expr: &ruleIRefExpr{index: 111 /* xidContinue */},
 						},
 					},
 				},
@@ -3316,21 +3572,50 @@ var g = &grammar{
 			},
 		},
 		{
+			name: "_exprRootAllowColon",
+			expr: &choiceExpr{
+				alternatives: []any{
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_exprRootAllowColon_3},
+							&ruleIRefExpr{index: 26 /* exprRoot */},
+						},
+					},
+					&seqExpr{
+						exprs: []any{
+							&andCodeExpr{run: (*parser).call_on_exprRootAllowColon_6},
+							&choiceExpr{
+								alternatives: []any{
+									&seqExpr{
+										exprs: []any{
+											&ruleIRefExpr{index: 26 /* exprRoot */},
+											&andCodeExpr{run: (*parser).call_on_exprRootAllowColon_10},
+										},
+									},
+									&andCodeExpr{run: (*parser).call_on_exprRootAllowColon_11},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			name: "sub",
 			expr: &seqExpr{
 				exprs: []any{
 					&andExpr{
 						expr: &seqExpr{
 							exprs: []any{
-								&ruleIRefExpr{index: 107 /* parenOpen */},
-								&ruleIRefExpr{index: 26 /* exprRoot */},
-								&ruleIRefExpr{index: 108 /* parenClose */},
+								&ruleIRefExpr{index: 115 /* parenOpen */},
+								&ruleIRefExpr{index: 112 /* _exprRootAllowColon */},
+								&ruleIRefExpr{index: 116 /* parenClose */},
 							},
 						},
 					},
-					&ruleIRefExpr{index: 107 /* parenOpen */},
-					&ruleIRefExpr{index: 26 /* exprRoot */},
-					&ruleIRefExpr{index: 108 /* parenClose */},
+					&ruleIRefExpr{index: 115 /* parenOpen */},
+					&ruleIRefExpr{index: 112 /* _exprRootAllowColon */},
+					&ruleIRefExpr{index: 116 /* parenClose */},
 				},
 			},
 		},
@@ -3338,9 +3623,9 @@ var g = &grammar{
 			name: "subX",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 105 /* sub */},
-					&ruleIRefExpr{index: 74 /* item_get */},
-					&ruleIRefExpr{index: 76 /* attr_get */},
+					&ruleIRefExpr{index: 113 /* sub */},
+					&ruleIRefExpr{index: 79 /* item_get */},
+					&ruleIRefExpr{index: 81 /* attr_get */},
 				},
 			},
 		},
@@ -3349,7 +3634,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "(", want: "\"(\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3358,7 +3643,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: ")", want: "\")\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3372,7 +3657,7 @@ var g = &grammar{
 							&litMatcher{val: "＋", want: "\"＋\""},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3386,7 +3671,7 @@ var g = &grammar{
 							&litMatcher{val: "－", want: "\"－\""},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3400,7 +3685,7 @@ var g = &grammar{
 							&litMatcher{val: "＊", want: "\"＊\""},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3414,7 +3699,7 @@ var g = &grammar{
 							&litMatcher{val: "／", want: "\"／\""},
 						},
 					},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3423,7 +3708,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "%", want: "\"%\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3434,13 +3719,13 @@ var g = &grammar{
 					&seqExpr{
 						exprs: []any{
 							&litMatcher{val: "^", want: "\"^\""},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 134 /* sp */},
 						},
 					},
 					&seqExpr{
 						exprs: []any{
 							&litMatcher{val: "**", want: "\"**\""},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 134 /* sp */},
 						},
 					},
 				},
@@ -3451,7 +3736,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "??", want: "\"??\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3460,7 +3745,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "|", want: "\"|\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3469,7 +3754,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "&", want: "\"&\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3478,7 +3763,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "||", want: "\"||\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3487,7 +3772,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "&&", want: "\"&&\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3496,7 +3781,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "<", want: "\"<\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3505,7 +3790,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: ">", want: "\">\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3514,7 +3799,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "<=", want: "\"<=\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3523,7 +3808,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: ">=", want: "\">=\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3532,7 +3817,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "==", want: "\"==\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3541,7 +3826,7 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "!=", want: "\"!=\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3566,7 +3851,7 @@ var g = &grammar{
 								val:   "[ \\n\\t\\r]",
 								chars: []rune{' ', '\n', '\t', '\r'},
 							},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 134 /* sp */},
 						},
 					},
 					&notExpr{
@@ -3579,8 +3864,8 @@ var g = &grammar{
 			name: "sp1x",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 127 /* sp1 */},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 135 /* sp1 */},
+					&ruleIRefExpr{index: 134 /* sp */},
 				},
 			},
 		},
@@ -3597,9 +3882,9 @@ var g = &grammar{
 			name: "comment",
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 129 /* spNoCR */},
+					&ruleIRefExpr{index: 137 /* spNoCR */},
 					&litMatcher{val: "//", want: "\"//\""},
-					&ruleIRefExpr{index: 131 /* commentLineRest */},
+					&ruleIRefExpr{index: 139 /* commentLineRest */},
 				},
 			},
 		},
@@ -3662,8 +3947,8 @@ var g = &grammar{
 			name: "st_expr",
 			expr: &choiceExpr{
 				alternatives: []any{
-					&ruleIRefExpr{index: 138 /* st_modify_multi_1 */},
-					&ruleIRefExpr{index: 135 /* st_assign_multi */},
+					&ruleIRefExpr{index: 146 /* st_modify_multi_1 */},
+					&ruleIRefExpr{index: 143 /* st_assign_multi */},
 				},
 			},
 		},
@@ -3701,12 +3986,12 @@ var g = &grammar{
 			expr: &oneOrMoreExpr{
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 137 /* st_assign */},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 145 /* st_assign */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&zeroOrOneExpr{
 							expr: &litMatcher{val: ",", want: "\",\""},
 						},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -3716,12 +4001,12 @@ var g = &grammar{
 			expr: &seqExpr{
 				exprs: []any{
 					&litMatcher{val: "*", want: "\"*\""},
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&choiceExpr{
 						alternatives: []any{
-							&ruleIRefExpr{index: 86 /* float */},
-							&ruleIRefExpr{index: 85 /* number */},
-							&ruleIRefExpr{index: 105 /* sub */},
+							&ruleIRefExpr{index: 93 /* float */},
+							&ruleIRefExpr{index: 92 /* number */},
+							&ruleIRefExpr{index: 113 /* sub */},
 						},
 					},
 				},
@@ -3739,29 +4024,29 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 145 /* st_name2 */},
-											&ruleIRefExpr{index: 126 /* sp */},
+											&ruleIRefExpr{index: 153 /* st_name2 */},
+											&ruleIRefExpr{index: 134 /* sp */},
 											&choiceExpr{
 												alternatives: []any{
 													&litMatcher{val: ":", want: "\":\""},
 													&litMatcher{val: "=", want: "\"=\""},
 												},
 											},
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 145 /* st_name2 */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 153 /* st_name2 */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&litMatcher{val: ":", want: "\":\""},
 										&litMatcher{val: "=", want: "\"=\""},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3772,13 +4057,13 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 143 /* st_name1 */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 151 /* st_name1 */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 143 /* st_name1 */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 151 /* st_name1 */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3789,33 +4074,33 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 146 /* st_name2r */},
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 136 /* st_star */},
-											&ruleIRefExpr{index: 126 /* sp */},
+											&ruleIRefExpr{index: 154 /* st_name2r */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 144 /* st_star */},
+											&ruleIRefExpr{index: 134 /* sp */},
 											&choiceExpr{
 												alternatives: []any{
 													&litMatcher{val: ":", want: "\":\""},
 													&litMatcher{val: "=", want: "\"=\""},
 												},
 											},
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 146 /* st_name2r */},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&ruleIRefExpr{index: 136 /* st_star */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 154 /* st_name2r */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&ruleIRefExpr{index: 144 /* st_star */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&litMatcher{val: ":", want: "\":\""},
 										&litMatcher{val: "=", want: "\"=\""},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3826,33 +4111,33 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 146 /* st_name2r */},
-											&ruleIRefExpr{index: 126 /* sp */},
+											&ruleIRefExpr{index: 154 /* st_name2r */},
+											&ruleIRefExpr{index: 134 /* sp */},
 											&litMatcher{val: "*", want: "\"*\""},
-											&ruleIRefExpr{index: 126 /* sp */},
+											&ruleIRefExpr{index: 134 /* sp */},
 											&choiceExpr{
 												alternatives: []any{
 													&litMatcher{val: ":", want: "\":\""},
 													&litMatcher{val: "=", want: "\"=\""},
 												},
 											},
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 146 /* st_name2r */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 154 /* st_name2r */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&litMatcher{val: "*", want: "\"*\""},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&litMatcher{val: ":", want: "\":\""},
 										&litMatcher{val: "=", want: "\"=\""},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3863,29 +4148,29 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 146 /* st_name2r */},
-											&ruleIRefExpr{index: 126 /* sp */},
+											&ruleIRefExpr{index: 154 /* st_name2r */},
+											&ruleIRefExpr{index: 134 /* sp */},
 											&choiceExpr{
 												alternatives: []any{
 													&litMatcher{val: ":", want: "\":\""},
 													&litMatcher{val: "=", want: "\"=\""},
 												},
 											},
-											&ruleIRefExpr{index: 126 /* sp */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 134 /* sp */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 146 /* st_name2r */},
-								&ruleIRefExpr{index: 126 /* sp */},
+								&ruleIRefExpr{index: 154 /* st_name2r */},
+								&ruleIRefExpr{index: 134 /* sp */},
 								&choiceExpr{
 									alternatives: []any{
 										&litMatcher{val: ":", want: "\":\""},
 										&litMatcher{val: "=", want: "\"=\""},
 									},
 								},
-								&ruleIRefExpr{index: 126 /* sp */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 134 /* sp */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3896,13 +4181,13 @@ var g = &grammar{
 								&andExpr{
 									expr: &seqExpr{
 										exprs: []any{
-											&ruleIRefExpr{index: 144 /* st_name1r */},
-											&ruleIRefExpr{index: 134 /* est */},
+											&ruleIRefExpr{index: 152 /* st_name1r */},
+											&ruleIRefExpr{index: 142 /* est */},
 										},
 									},
 								},
-								&ruleIRefExpr{index: 144 /* st_name1r */},
-								&ruleIRefExpr{index: 134 /* est */},
+								&ruleIRefExpr{index: 152 /* st_name1r */},
+								&ruleIRefExpr{index: 142 /* est */},
 							},
 						},
 					},
@@ -3916,28 +4201,28 @@ var g = &grammar{
 											expr: &seqExpr{
 												exprs: []any{
 													&litMatcher{val: "&", want: "\"&\""},
-													&ruleIRefExpr{index: 145 /* st_name2 */},
-													&ruleIRefExpr{index: 126 /* sp */},
+													&ruleIRefExpr{index: 153 /* st_name2 */},
+													&ruleIRefExpr{index: 134 /* sp */},
 													&choiceExpr{
 														alternatives: []any{
 															&litMatcher{val: ":", want: "\":\""},
 															&litMatcher{val: "=", want: "\"=\""},
 														},
 													},
-													&ruleIRefExpr{index: 134 /* est */},
+													&ruleIRefExpr{index: 142 /* est */},
 												},
 											},
 										},
 										&litMatcher{val: "&", want: "\"&\""},
-										&ruleIRefExpr{index: 145 /* st_name2 */},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 153 /* st_name2 */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&choiceExpr{
 											alternatives: []any{
 												&litMatcher{val: ":", want: "\":\""},
 												&litMatcher{val: "=", want: "\"=\""},
 											},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -3945,7 +4230,7 @@ var g = &grammar{
 								run: (*parser).call_onst_assign_117,
 								expr: &labeledExpr{
 									label:       "text",
-									expr:        &ruleIRefExpr{index: 134 /* est */},
+									expr:        &ruleIRefExpr{index: 142 /* est */},
 									textCapture: true,
 								},
 							},
@@ -3961,28 +4246,28 @@ var g = &grammar{
 											expr: &seqExpr{
 												exprs: []any{
 													&litMatcher{val: "&", want: "\"&\""},
-													&ruleIRefExpr{index: 146 /* st_name2r */},
-													&ruleIRefExpr{index: 126 /* sp */},
+													&ruleIRefExpr{index: 154 /* st_name2r */},
+													&ruleIRefExpr{index: 134 /* sp */},
 													&choiceExpr{
 														alternatives: []any{
 															&litMatcher{val: ":", want: "\":\""},
 															&litMatcher{val: "=", want: "\"=\""},
 														},
 													},
-													&ruleIRefExpr{index: 134 /* est */},
+													&ruleIRefExpr{index: 142 /* est */},
 												},
 											},
 										},
 										&litMatcher{val: "&", want: "\"&\""},
-										&ruleIRefExpr{index: 146 /* st_name2r */},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 154 /* st_name2r */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&choiceExpr{
 											alternatives: []any{
 												&litMatcher{val: ":", want: "\":\""},
 												&litMatcher{val: "=", want: "\"=\""},
 											},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 									},
 								},
 							},
@@ -3990,7 +4275,7 @@ var g = &grammar{
 								run: (*parser).call_onst_assign_139,
 								expr: &labeledExpr{
 									label:       "text",
-									expr:        &ruleIRefExpr{index: 134 /* est */},
+									expr:        &ruleIRefExpr{index: 142 /* est */},
 									textCapture: true,
 								},
 							},
@@ -4005,15 +4290,15 @@ var g = &grammar{
 				exprs: []any{
 					&seqExpr{
 						exprs: []any{
-							&ruleIRefExpr{index: 139 /* st_modify_lead */},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 147 /* st_modify_lead */},
+							&ruleIRefExpr{index: 134 /* sp */},
 							&zeroOrOneExpr{
 								expr: &litMatcher{val: ",", want: "\",\""},
 							},
-							&ruleIRefExpr{index: 126 /* sp */},
+							&ruleIRefExpr{index: 134 /* sp */},
 						},
 					},
-					&ruleIRefExpr{index: 140 /* st_modify_multi_rest */},
+					&ruleIRefExpr{index: 148 /* st_modify_multi_rest */},
 				},
 			},
 		},
@@ -4026,13 +4311,13 @@ var g = &grammar{
 							&andExpr{
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 145 /* st_name2 */},
-										&ruleIRefExpr{index: 141 /* st_modify_rest1 */},
+										&ruleIRefExpr{index: 153 /* st_name2 */},
+										&ruleIRefExpr{index: 149 /* st_modify_rest1 */},
 									},
 								},
 							},
-							&ruleIRefExpr{index: 145 /* st_name2 */},
-							&ruleIRefExpr{index: 141 /* st_modify_rest1 */},
+							&ruleIRefExpr{index: 153 /* st_name2 */},
+							&ruleIRefExpr{index: 149 /* st_modify_rest1 */},
 						},
 					},
 					&seqExpr{
@@ -4040,13 +4325,13 @@ var g = &grammar{
 							&andExpr{
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 146 /* st_name2r */},
-										&ruleIRefExpr{index: 141 /* st_modify_rest1 */},
+										&ruleIRefExpr{index: 154 /* st_name2r */},
+										&ruleIRefExpr{index: 149 /* st_modify_rest1 */},
 									},
 								},
 							},
-							&ruleIRefExpr{index: 146 /* st_name2r */},
-							&ruleIRefExpr{index: 141 /* st_modify_rest1 */},
+							&ruleIRefExpr{index: 154 /* st_name2r */},
+							&ruleIRefExpr{index: 149 /* st_modify_rest1 */},
 						},
 					},
 					&seqExpr{
@@ -4054,13 +4339,13 @@ var g = &grammar{
 							&andExpr{
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 143 /* st_name1 */},
-										&ruleIRefExpr{index: 142 /* st_modify_rest */},
+										&ruleIRefExpr{index: 151 /* st_name1 */},
+										&ruleIRefExpr{index: 150 /* st_modify_rest */},
 									},
 								},
 							},
-							&ruleIRefExpr{index: 143 /* st_name1 */},
-							&ruleIRefExpr{index: 142 /* st_modify_rest */},
+							&ruleIRefExpr{index: 151 /* st_name1 */},
+							&ruleIRefExpr{index: 150 /* st_modify_rest */},
 						},
 					},
 					&seqExpr{
@@ -4068,13 +4353,13 @@ var g = &grammar{
 							&andExpr{
 								expr: &seqExpr{
 									exprs: []any{
-										&ruleIRefExpr{index: 144 /* st_name1r */},
-										&ruleIRefExpr{index: 142 /* st_modify_rest */},
+										&ruleIRefExpr{index: 152 /* st_name1r */},
+										&ruleIRefExpr{index: 150 /* st_modify_rest */},
 									},
 								},
 							},
-							&ruleIRefExpr{index: 144 /* st_name1r */},
-							&ruleIRefExpr{index: 142 /* st_modify_rest */},
+							&ruleIRefExpr{index: 152 /* st_name1r */},
+							&ruleIRefExpr{index: 150 /* st_modify_rest */},
 						},
 					},
 				},
@@ -4085,12 +4370,12 @@ var g = &grammar{
 			expr: &zeroOrMoreExpr{
 				expr: &seqExpr{
 					exprs: []any{
-						&ruleIRefExpr{index: 139 /* st_modify_lead */},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 147 /* st_modify_lead */},
+						&ruleIRefExpr{index: 134 /* sp */},
 						&zeroOrOneExpr{
 							expr: &litMatcher{val: ",", want: "\",\""},
 						},
-						&ruleIRefExpr{index: 126 /* sp */},
+						&ruleIRefExpr{index: 134 /* sp */},
 					},
 				},
 			},
@@ -4100,7 +4385,7 @@ var g = &grammar{
 			varExists: true,
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&choiceExpr{
 						alternatives: []any{
 							&actionExpr{
@@ -4108,7 +4393,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "+=", want: "\"+=\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&labeledExpr{
 											label:       "text",
 											expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
@@ -4122,7 +4407,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "-=", want: "\"-=\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&labeledExpr{
 											label:       "text",
 											expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
@@ -4141,7 +4426,7 @@ var g = &grammar{
 			varExists: true,
 			expr: &seqExpr{
 				exprs: []any{
-					&ruleIRefExpr{index: 126 /* sp */},
+					&ruleIRefExpr{index: 134 /* sp */},
 					&choiceExpr{
 						alternatives: []any{
 							&actionExpr{
@@ -4152,7 +4437,7 @@ var g = &grammar{
 										&zeroOrOneExpr{
 											expr: &litMatcher{val: "=", want: "\"=\""},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&labeledExpr{
 											label:       "text",
 											expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
@@ -4166,7 +4451,7 @@ var g = &grammar{
 								expr: &seqExpr{
 									exprs: []any{
 										&litMatcher{val: "-=", want: "\"-=\""},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&labeledExpr{
 											label:       "text",
 											expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
@@ -4182,7 +4467,7 @@ var g = &grammar{
 										&andExpr{
 											expr: &litMatcher{val: "-", want: "\"-\""},
 										},
-										&ruleIRefExpr{index: 126 /* sp */},
+										&ruleIRefExpr{index: 134 /* sp */},
 										&labeledExpr{
 											label:       "text",
 											expr:        &ruleIRefExpr{index: 26 /* exprRoot */},
@@ -4206,11 +4491,11 @@ var g = &grammar{
 					expr: &seqExpr{
 						exprs: []any{
 							&oneOrMoreExpr{
-								expr: &ruleIRefExpr{index: 147 /* id_ch */},
+								expr: &ruleIRefExpr{index: 155 /* id_ch */},
 							},
 							&litMatcher{val: ":", want: "\":\""},
 							&oneOrMoreExpr{
-								expr: &ruleIRefExpr{index: 147 /* id_ch */},
+								expr: &ruleIRefExpr{index: 155 /* id_ch */},
 							},
 						},
 					},
@@ -4228,7 +4513,7 @@ var g = &grammar{
 						expr: &labeledExpr{
 							label: "text",
 							expr: &oneOrMoreExpr{
-								expr: &ruleIRefExpr{index: 147 /* id_ch */},
+								expr: &ruleIRefExpr{index: 155 /* id_ch */},
 							},
 							textCapture: true,
 						},
@@ -4243,7 +4528,7 @@ var g = &grammar{
 									expr: &oneOrMoreExpr{
 										expr: &choiceExpr{
 											alternatives: []any{
-												&ruleIRefExpr{index: 147 /* id_ch */},
+												&ruleIRefExpr{index: 155 /* id_ch */},
 												&charClassMatcher{
 													val:    "[0-9]",
 													ranges: []rune{'0', '9'},
@@ -4264,7 +4549,7 @@ var g = &grammar{
 		},
 		{
 			name: "st_name2",
-			expr: &ruleIRefExpr{index: 143 /* st_name1 */},
+			expr: &ruleIRefExpr{index: 151 /* st_name1 */},
 		},
 		{
 			name:      "st_name2r",
@@ -4276,7 +4561,7 @@ var g = &grammar{
 						expr: &labeledExpr{
 							label: "text",
 							expr: &oneOrMoreExpr{
-								expr: &ruleIRefExpr{index: 147 /* id_ch */},
+								expr: &ruleIRefExpr{index: 155 /* id_ch */},
 							},
 							textCapture: true,
 						},
@@ -4291,7 +4576,7 @@ var g = &grammar{
 									expr: &oneOrMoreExpr{
 										expr: &choiceExpr{
 											alternatives: []any{
-												&ruleIRefExpr{index: 147 /* id_ch */},
+												&ruleIRefExpr{index: 155 /* id_ch */},
 												&charClassMatcher{
 													val:    "[0-9]",
 													ranges: []rune{'0', '9'},
@@ -4312,7 +4597,7 @@ var g = &grammar{
 		},
 		{
 			name: "id_ch",
-			expr: &ruleIRefExpr{index: 103 /* xidStart */},
+			expr: &ruleIRefExpr{index: 110 /* xidStart */},
 		},
 	},
 }
@@ -4654,17 +4939,42 @@ func (p *parser) call_on_step_9() any {
 	})(&p.cur)
 }
 
-func (p *parser) call_on_sliceSuffix_6() any {
+func (p *parser) call_on_sliceSuffixBody_4() any {
 	return (func(c *current) any {
 		c.data.PushNull()
 		return nil
 	})(&p.cur)
 }
 
-func (p *parser) call_on_sliceSuffix_12() any {
+func (p *parser) call_on_sliceSuffixBody_10() any {
 	return (func(c *current) any {
 		c.data.PushNull()
 		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_on_sliceSuffixNoColon_6() bool {
+	return (func(c *current) bool {
+		return c.data.noColon
+	})(&p.cur)
+}
+
+func (p *parser) call_on_sliceSuffixNoColon_9() bool {
+	return (func(c *current) bool {
+		return c.data.pushNoColon(p, true)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_sliceSuffixNoColon_13() bool {
+	return (func(c *current) bool {
+		return c.data.popNoColon(p)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_sliceSuffixNoColon_14() bool {
+	return (func(c *current) bool {
+		c.data.popNoColon(p)
+		return false
 	})(&p.cur)
 }
 
@@ -4672,6 +4982,31 @@ func (p *parser) call_onexprSliceType1_1() any {
 	return (func(c *current) any {
 		c.data.AddOp(typeSliceGet)
 		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprLogicOrNoColon_3() bool {
+	return (func(c *current) bool {
+		return c.data.noColon
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprLogicOrNoColon_6() bool {
+	return (func(c *current) bool {
+		return c.data.pushNoColon(p, true)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprLogicOrNoColon_10() bool {
+	return (func(c *current) bool {
+		return c.data.popNoColon(p)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprLogicOrNoColon_11() bool {
+	return (func(c *current) bool {
+		c.data.popNoColon(p)
+		return false
 	})(&p.cur)
 }
 
@@ -4710,6 +5045,30 @@ func (p *parser) call_onexprTernaryType1_8() any {
 }
 
 func (p *parser) call_onexprTernaryType1_14() any {
+	return (func(c *current) any {
+		c.data.OffsetPopAndSet()
+		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_onexprTernaryType1NoColon_2() any {
+	return (func(c *current) any {
+		c.data.AddOp(typeJne)
+		c.data.OffsetPush()
+		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_onexprTernaryType1NoColon_8() any {
+	return (func(c *current) any {
+		c.data.AddOp(typeJmp)
+		c.data.OffsetPopAndSet()
+		c.data.OffsetPush()
+		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_onexprTernaryType1NoColon_14() any {
 	return (func(c *current) any {
 		c.data.OffsetPopAndSet()
 		return nil
@@ -5336,6 +5695,31 @@ func (p *parser) call_onfunc_invoke_2() any {
 	})(&p.cur)
 }
 
+func (p *parser) call_on_dictKeyNoColon_3() bool {
+	return (func(c *current) bool {
+		return c.data.noColon
+	})(&p.cur)
+}
+
+func (p *parser) call_on_dictKeyNoColon_9() bool {
+	return (func(c *current) bool {
+		return c.data.pushNoColon(p, true)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_dictKeyNoColon_16() bool {
+	return (func(c *current) bool {
+		return c.data.popNoColon(p)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_dictKeyNoColon_17() bool {
+	return (func(c *current) bool {
+		c.data.popNoColon(p)
+		return false
+	})(&p.cur)
+}
+
 func (p *parser) call_ondict_item_1() any {
 	return (func(c *current) any {
 		c.data.CounterAdd(1)
@@ -5750,6 +6134,12 @@ func (p *parser) call_onkeywords_test_6() bool {
 	})(&p.cur)
 }
 
+func (p *parser) call_onidentifier_6() bool {
+	return (func(c *current) bool {
+		return !c.data.noColon
+	})(&p.cur)
+}
+
 func (p *parser) call_onidentifier_1() any {
 	return (func(c *current) any {
 		return toStr(c.text)
@@ -5761,6 +6151,31 @@ func (p *parser) call_onidentifierWithoutColon_1() any {
 	return (func(c *current) any {
 		return toStr(c.text)
 		return nil
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprRootAllowColon_3() bool {
+	return (func(c *current) bool {
+		return !c.data.noColon
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprRootAllowColon_6() bool {
+	return (func(c *current) bool {
+		return c.data.pushNoColon(p, false)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprRootAllowColon_10() bool {
+	return (func(c *current) bool {
+		return c.data.popNoColon(p)
+	})(&p.cur)
+}
+
+func (p *parser) call_on_exprRootAllowColon_11() bool {
+	return (func(c *current) bool {
+		c.data.popNoColon(p)
+		return false
 	})(&p.cur)
 }
 
