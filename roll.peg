@@ -23,6 +23,45 @@ type ParserCustomData struct {
     ctx *Context
     pendingCustomDice *customDiceMatch
     stream CustomDiceStream
+    noColon bool
+    noColonStack []bool
+    savedMemo1 map[int]map[any]*resultTuple
+    savedMemo2 map[int]map[any]*resultTuple
+    noColonMemo1 map[int]map[any]*resultTuple
+    noColonMemo2 map[int]map[any]*resultTuple
+}
+
+func (d *ParserCustomData) syncMemo(p *parser) {
+    if d.savedMemo1 == nil {
+        d.savedMemo1 = p.memo1
+        d.savedMemo2 = p.memo2
+    }
+    if d.noColon {
+        if d.noColonMemo1 == nil {
+            d.noColonMemo1 = map[int]map[any]*resultTuple{}
+            d.noColonMemo2 = map[int]map[any]*resultTuple{}
+        }
+        p.memo1 = d.noColonMemo1
+        p.memo2 = d.noColonMemo2
+    } else {
+        p.memo1 = d.savedMemo1
+        p.memo2 = d.savedMemo2
+    }
+}
+
+func (d *ParserCustomData) pushNoColon(p *parser, noColon bool) bool {
+    d.noColonStack = append(d.noColonStack, d.noColon)
+    d.noColon = noColon
+    d.syncMemo(p)
+    return true
+}
+
+func (d *ParserCustomData) popNoColon(p *parser) bool {
+    last := len(d.noColonStack) - 1
+    d.noColon = d.noColonStack[last]
+    d.noColonStack = d.noColonStack[:last]
+    d.syncMemo(p)
+    return true
 }
 
 func toStr(x []byte) string {
@@ -142,8 +181,8 @@ stmtAssign <- &stmtAssignType1 stmtAssignType1
 /*            / 'global' '.' identifier sp { c.data.NamePush(text) } '=' sp exprRoot { c.data.AddStoreGlobal(c.data.NamePop()) }
  注: attr_set 其实应该和 item_set 保持一致，只是暂时要求必须 identifier 开头 */
             / &stmtAssignType5 stmtAssignType5
-            / &stmtAssignType6 stmtAssignType6
             / &stmtAssignType7 stmtAssignType7
+            / &stmtAssignType6 stmtAssignType6
 
 // exprRoot <- exprSlice sp
 // 注: 这个优化还是比较关键的，能节省大量回溯，但是开启memoized后我说不准
@@ -151,17 +190,34 @@ nestedBoost <- &(subX sp [-+*/%^dDcCaA&|?<>=]) (stmtAssign / exprSlice) / &subX 
 exprRoot <- nestedBoost / stmtAssign / exprSlice
 
 _step <- (':' sp (exprRoot / sp { c.data.PushNull() }) / sp { c.data.PushNull() })
-_sliceSuffix <- '[' sp (exprRoot / sp { c.data.PushNull() }) ':' sp (exprRoot / sp { c.data.PushNull() }) _step sp ']' sp
+_sliceSuffixBody <- (exprRoot / sp { c.data.PushNull() }) ':' sp (exprRoot / sp { c.data.PushNull() }) _step sp ']' sp
+_sliceSuffixNormal <- '[' sp _sliceSuffixBody
+_sliceSuffixNoColon <- '[' sp (
+    &{ return c.data.noColon } _sliceSuffixBody
+  / &{ return c.data.pushNoColon(p, true) } (
+        _sliceSuffixBody &{ return c.data.popNoColon(p) }
+      / &{ c.data.popNoColon(p); return false }
+    )
+)
+_sliceSuffix <- &_sliceSuffixNormal _sliceSuffixNormal
+              / _sliceSuffixNoColon
 
 exprSliceType1 <- exprTernary _sliceSuffix (!'=') { c.data.AddOp(typeSliceGet) }
 exprSlice <- &exprSliceType1 exprSliceType1
            / exprTernary
 
 // 三元算符 ? :
+_exprLogicOrNoColon <- &{ return c.data.noColon } exprLogicOr
+                     / &{ return c.data.pushNoColon(p, true) } (
+                           exprLogicOr &{ return c.data.popNoColon(p) }
+                         / &{ c.data.popNoColon(p); return false }
+                       )
 exprValueIfExists <- exprLogicOr sp '?' sp { c.data.AddOp(typeJne); c.data.OffsetPush() } exprLogicOr sp { c.data.AddOp(typeJmp); c.data.OffsetPopAndSet(); c.data.OffsetPush(); } // 这里的Pop对应的是jne，所有jmp将攒到最后
 exprTernaryType1 <- exprLogicOr sp '?' sp { c.data.AddOp(typeJne); c.data.OffsetPush() } exprLogicOr sp ':' sp { c.data.AddOp(typeJmp); c.data.OffsetPopAndSet(); c.data.OffsetPush() } exprLogicOr sp { c.data.OffsetPopAndSet() }
+exprTernaryType1NoColon <- exprLogicOr sp '?' sp { c.data.AddOp(typeJne); c.data.OffsetPush() } _exprLogicOrNoColon sp ':' sp { c.data.AddOp(typeJmp); c.data.OffsetPopAndSet(); c.data.OffsetPush() } exprLogicOr sp { c.data.OffsetPopAndSet() }
 exprTernaryType2 <- exprValueIfExists { c.data.CounterPush() } ( ',' sp exprValueIfExists {c.data.CounterAdd(1)} )*  { c.data.PushStr(""); limit:=c.data.CounterPop()+1; for i:=IntType(0); i<limit; i++ { c.data.OffsetPopAndSet() } }
 exprTernary <- &exprTernaryType1 exprTernaryType1
+             / &exprTernaryType1NoColon exprTernaryType1NoColon
              / &exprTernaryType2 exprTernaryType2
              / exprLogicOr
 
@@ -299,22 +355,28 @@ exprDice <- &{return c.data.PrepareCustomDice(p)} detailStart { c.data.ConsumeCu
 
 array_call <- "kh" { c.data.WriteCode(typeAttrGet, string("kh")) } (number { c.data.AddInvoke(1) } / {c.data.AddInvoke(0)})
             / "kl" { c.data.WriteCode(typeAttrGet, string("kl")) } (number { c.data.AddInvoke(1) } / {c.data.AddInvoke(0)})
-            / ('[' sp exprRoot sp ']' sp { c.data.AddOp(typeItemGet) })+
+            / (!_sliceSuffix '[' sp exprRoot sp ']' sp { c.data.AddOp(typeItemGet) })+
 
 // TODO: value 中的 item_get attr_get 连写这种形式处理的很烂，之后改掉
 
 // 注: 这样套一层先做检查的原因是，在这种赋值语句中a['x'] = 1，左值是一个合法的value语句，到出现等号才能真正确认是赋值语句
-item_getX <- ('[' sp exprRoot sp ']' sp (!'=') { c.data.AddOp(typeItemGet); } func_invoke? )*
+item_getX <- (!_sliceSuffix '[' sp exprRoot sp ']' sp (!'=') { c.data.AddOp(typeItemGet); } func_invoke? )*
 item_get <- (&&(item_getX) item_getX)?
 
 attr_getX <- ('.' (sp id:identifier sp { c.data.WriteCode(typeAttrGet, id.(string)) }) func_invoke? )*
 attr_get <- (&&attr_getX attr_getX)?
 
-func_invoke2 <- '(' sp { c.data.CounterPush(); c.data.CounterAdd(1) } exprRoot sp (',' sp exprRoot {c.data.CounterAdd(1)} )* sp ')' { c.data.AddInvoke(c.data.CounterPop()) }
+func_invoke2 <- '(' sp { c.data.CounterPush(); c.data.CounterAdd(1) } _exprRootAllowColon sp (',' sp _exprRootAllowColon {c.data.CounterAdd(1)} )* sp ')' { c.data.AddInvoke(c.data.CounterPop()) }
 func_invoke <- '(' sp ')' { c.data.AddInvoke(0) }
              / &func_invoke2 func_invoke2
 
-dict_item <- ((value_id_without_colon / exprRoot) sp ':' sp exprRoot) sp { c.data.CounterAdd(1) }
+_dictKeyNormal <- (value_id_without_colon / exprRoot) sp ':' sp
+_dictKeyNoColon <- &{ return c.data.noColon } exprRoot sp ':' sp
+                 / &{ return c.data.pushNoColon(p, true) } (
+                       exprRoot sp ':' sp &{ return c.data.popNoColon(p) }
+                     / &{ c.data.popNoColon(p); return false }
+                   )
+dict_item <- ((&_dictKeyNormal _dictKeyNormal / _dictKeyNoColon) exprRoot) sp { c.data.CounterAdd(1) }
 
 // 右值
 value_id_without_colon <- id:identifierWithoutColon sp { c.data.WriteCode(typeLoadName, string(id.(string))) } func_invoke? item_get attr_get
@@ -391,7 +453,10 @@ fstring <- (
 keywords <- "while" / "if" / "else" / "continue" / "break" / "return" / "func"
 keywords_test "keywords" <- !(keywords !xidContinue &{ p.addErr(errors.New("使用关键字作为变量名")); return true})
 
-identifier <- keywords_test xidStart (xidContinue / ':')* {
+identifier <- keywords_test (
+    &{ return !c.data.noColon } xidStart xidContinue* (':' xidContinue+)*
+  / xidStart xidContinue*
+) {
     return toStr(c.text);
 }
 
@@ -407,7 +472,12 @@ xidStart <- [_$\p{L}\p{Other_ID_Start}]
 xidContinue <- [$\p{L}\p{Other_ID_Start}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\p{Other_ID_Continue}（）【】]
 
 // 括号
-sub <- &(parenOpen exprRoot parenClose) parenOpen exprRoot parenClose
+_exprRootAllowColon <- &{ return !c.data.noColon } exprRoot
+                     / &{ return c.data.pushNoColon(p, false) } (
+                           exprRoot &{ return c.data.popNoColon(p) }
+                         / &{ c.data.popNoColon(p); return false }
+                       )
+sub <- &(parenOpen _exprRootAllowColon parenClose) parenOpen _exprRootAllowColon parenClose
 subX <- sub item_get attr_get
 parenOpen <- '(' sp
 parenClose <- ')' sp
